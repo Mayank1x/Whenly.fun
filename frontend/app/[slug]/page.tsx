@@ -1,3 +1,4 @@
+import { subjects } from "../guides";
 import { notFound } from "next/navigation";
 import { ArchiveList, ContactForm } from "../support";
 import Game from "../game";
@@ -6,15 +7,42 @@ import { routes, archive } from "../site";
 import { Consent } from "../optional";
 type Props = { params: Promise<{ slug: string }> };
 const pages: Record<string, [string, string]> = {
-  practice: ["Guess the Year Practice", "Choose a year range and play unlimited history trivia rounds with mixed clues. Practice without affecting your daily streak."],
-  categories: ["History Quiz by Category", "Guess the year using three clues from one subject. Choose sports, movies, music, science, technology, pop culture, the economy or world events."],
-  leaderboard: ["Daily Leaderboard", "Compare your daily Whenly score with other players. See who solved the three mystery years with the most points."],
-  "how-to-play": ["How to Play Whenly", "Learn how to guess the year, use earlier and later hints, earn up to 3,000 points and keep your daily streak going."],
-  archive: ["Daily History Quiz Archive", "Explore past Whenly puzzles by date and revisit the events behind each mystery year."],
-  about: ["About Whenly", "Discover how Whenly turns real events into a daily guess the year game and where the historical clues come from."],
-  privacy: ["Privacy Policy", "Learn what Whenly stores about your gameplay and account, and manage your privacy choices."],
-  terms: ["Terms of Use", "Read the rules for playing Whenly and participating in the public leaderboard."],
-  contact: ["Contact Whenly", "Report an incorrect clue, flag a technical problem or send feedback about the daily history quiz."],
+  practice: [
+    "Guess the Year Practice",
+    "Choose a year range and play unlimited history trivia rounds with mixed clues. Practice without affecting your daily streak.",
+  ],
+  categories: [
+    "History Quiz by Category",
+    "Guess the year using three clues from one subject. Choose sports, movies, music, science, technology, pop culture, the economy or world events.",
+  ],
+  leaderboard: [
+    "Daily Leaderboard",
+    "Compare your daily Whenly score with other players. See who solved the three mystery years with the most points.",
+  ],
+  "how-to-play": [
+    "How to Play Whenly",
+    "Learn how to guess the year, use earlier and later hints, earn up to 3,000 points and keep your daily streak going.",
+  ],
+  archive: [
+    "Daily History Quiz Archive",
+    "Explore past Whenly puzzles by date and revisit the events behind each mystery year.",
+  ],
+  about: [
+    "About Whenly",
+    "Discover how Whenly turns real events into a daily guess the year game and where the historical clues come from.",
+  ],
+  privacy: [
+    "Privacy Policy",
+    "Learn what Whenly stores about your gameplay and account, and manage your privacy choices.",
+  ],
+  terms: [
+    "Terms of Use",
+    "Read the rules for playing Whenly and participating in the public leaderboard.",
+  ],
+  contact: [
+    "Contact Whenly",
+    "Report an incorrect clue, flag a technical problem or send feedback about the daily history quiz.",
+  ],
 };
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
@@ -24,15 +52,42 @@ export async function generateMetadata({ params }: Props) {
   return {
     title,
     description,
-    openGraph: { title, description, siteName: "Whenly", url: "/" + slug, type: "website" },
-    twitter: { title, description, card: "summary_large_image" },
+    openGraph: {
+      title,
+      description,
+      siteName: "Whenly",
+      url: "/" + slug,
+      images: ["/opengraph-image"],
+      type: "website",
+    },
+    twitter: {
+      title,
+      description,
+      card: "summary_large_image",
+      images: ["/opengraph-image"],
+    },
     alternates: { canonical: "/" + slug },
   };
 }
 export default async function Public({ params }: Props) {
   const { slug } = await params;
   if (!routes.includes(slug)) notFound();
-  if (slug === "categories") return <Game practice categories />;
+  if (slug === "categories")
+    return (
+      <>
+        <Game practice categories />
+        <section className="game-guide">
+          <h2>Category quizzes and sample questions</h2>
+          <div className="subject-links">
+            {subjects.map(([slug, name]) => (
+              <a key={slug} href={"/categories/" + slug}>
+                {name} quiz
+              </a>
+            ))}
+          </div>
+        </section>
+      </>
+    );
   if (slug === "practice") return <Game practice />;
   if (slug === "leaderboard")
     return (
@@ -55,8 +110,7 @@ export default async function Public({ params }: Props) {
           <>
             <p className="intro">
               Today’s game has three different years. Solve Easy, Medium and
-              Hard in order. Each round gives you five guesses and a
-              free clue.
+              Hard in order. Each round gives you five guesses and a free clue.
             </p>
             <h2>Play a round</h2>
             <p>
@@ -194,6 +248,14 @@ export default async function Public({ params }: Props) {
               receive connection information such as your IP address.
             </p>
             <Consent />
+            <h2>Google Analytics</h2>
+            <p>
+              If enabled, Google Analytics uses cookies to measure page visits,
+              clues, guesses, scores and sharing actions with your permission.
+              You can decline or change your choice below. Withdrawing stops
+              future tracking on this browser. You can clear stored cookies in
+              your browser settings.
+            </p>
             <h2>Messages and privacy requests</h2>
             <p>
               We store contact messages with your player ID, time, topic and any

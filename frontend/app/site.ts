@@ -1,7 +1,8 @@
 const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-export const base =
+export const base = (
   process.env.SITE_URL ||
-  (productionHost ? "https://" + productionHost : "http://localhost:3217");
+  (productionHost ? "https://" + productionHost : "http://localhost:3217")
+).replace(/\/$/, "");
 export const origin =
   process.env.API_ORIGIN ||
   (process.env.VERCEL === "1" ? base : "http://127.0.0.1:8317");

@@ -52,6 +52,10 @@ if(d&&!d.result&&d.clues?.length){
           <a href="/practice">practice round</a> or{" "}
           <a href="/categories">play by category</a>.
         </p>
+        <p>
+          Why did Voyager 2 launch first?{" "}
+          <a href="/history">Explore the history timelines</a>.
+        </p>
       </section>
     </>
   );

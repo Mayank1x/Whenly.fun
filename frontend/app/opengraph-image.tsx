@@ -1,56 +1,6 @@
-import { ImageResponse } from "next/og";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { makeCard } from "./card";
 export const size = { width: 1200, height: 630 };
+export const contentType = "image/png";
 export default function Card() {
-  const icon = readFileSync(join(process.cwd(), "public", "icon.svg")).toString(
-    "base64",
-  );
-  return new ImageResponse(
-    <div
-      style={{
-        width: "100%",
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "#ffffff",
-        color: "#3657df",
-        fontSize: 100,
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          fontWeight: 700,
-          letterSpacing: "-4px",
-        }}
-      >
-        <img
-          src={"data:image/svg+xml;base64," + icon}
-          width={108}
-          height={108}
-          alt=""
-          style={{ marginRight: 20, transform: "rotate(-6deg)" }}
-        />
-        Whenly
-      </div>
-      <div
-        style={{
-          display: "flex",
-          margin: "30px",
-          borderRadius: 10,
-          background: "#1a2542",
-          color: "#f8f7f2",
-          padding: "12px 46px",
-        }}
-      >
-        ? ? ? ?
-      </div>
-      <div style={{ fontSize: 42 }}>You know what happened. But when?</div>
-    </div>,
-    size,
-  );
+  return makeCard("Guess the year", "Daily history quiz   /   Three rounds");
 }

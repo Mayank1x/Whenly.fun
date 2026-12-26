@@ -1,6 +1,7 @@
 import "@fontsource-variable/dm-sans/index.css";
 
 import "./atlas.css";
+import { Analytics } from "./analytics";
 import { PlayerShell } from "./ui";
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -13,11 +14,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           }}
         />
         <PlayerShell>{children}</PlayerShell>
+        <Analytics />
         <footer>
           <span>Whenly</span>
           {[
             "How to play",
             "Archive",
+            "History",
             "About",
             "Privacy",
             "Terms",
@@ -40,8 +43,22 @@ export const metadata = {
   metadataBase: new URL(base),
   title,
   description,
-  icons: { icon: "/icon.svg" },
+  icons: {
+    icon: [{ url: "/favicon.png", sizes: "96x96", type: "image/png" }],
+    apple: "/apple-touch-icon.png",
+  },
   alternates: { canonical: "/" },
-  openGraph: { title, description, type: "website", siteName: "Whenly", url: base },
-  twitter: { card: "summary_large_image", title, description },
+  openGraph: {
+    title,
+    description,
+    type: "website",
+    siteName: "Whenly",
+    url: base,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: ["/opengraph-image"],
+  },
 };

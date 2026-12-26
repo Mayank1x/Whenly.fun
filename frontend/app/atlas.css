@@ -2586,3 +2586,22 @@ footer a:focus-visible {
   font-weight: 600;
   line-height: 1.35;
 }
+
+.ladder [data-done="true"] {
+ color:light-dark(#087252,#7de6bc);
+}
+.ladder [data-done="true"] b {
+ background:color-mix(in srgb,currentColor 12%,var(--bg));
+ color:inherit;
+ border:1px solid color-mix(in srgb,currentColor 28%,transparent);
+}
+.ladder b svg {width:68%;height:68%}
+.ladder li+li::before {content:"";width:clamp(8px,3vw,30px);height:1px;background:var(--edge);margin-right:clamp(3px,1vw,10px)}
+.ladder{gap:clamp(6px,1.4vw,16px)}
+.game-guide details,.editorial details.guide {margin:16px auto;padding:14px 18px;border-radius:12px;background:var(--soft)}
+.game-guide summary,.editorial details.guide summary {cursor:pointer;font-weight:600}
+.subject-links {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-top:12px}
+.metrics-choice {text-align:center;font-size:14px;margin:12px 18px;color:var(--muted)}
+.metrics-choice button {padding:10px;color:var(--green);text-decoration:underline;text-underline-offset:3px}
+.metrics-choice a {text-decoration:underline}
+.topic-list button:only-child{grid-column:1/-1}

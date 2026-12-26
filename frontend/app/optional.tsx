@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { measure } from "./analytics";
 const sources = {
   rail: process.env.NEXT_PUBLIC_AD_RAIL_URL,
   banner: process.env.NEXT_PUBLIC_AD_BANNER_URL,
@@ -12,7 +13,8 @@ function consentGiven() {
     return false;
   }
 }
-export function track(event: string) {
+export function track(event: string, fields?: Record<string, string | number>) {
+  measure(event, fields);
   if (process.env.NEXT_PUBLIC_ANALYTICS === "1" && consentGiven())
     void fetch("/api/v1/metrics", {
       method: "POST",

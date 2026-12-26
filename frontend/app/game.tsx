@@ -22,6 +22,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { api, Modal, Rules } from "./ui";
+import { measure } from "./analytics";
 import { track, Ad } from "./optional";
 import { Result, Practice } from "./extras";
 const names = [
@@ -98,10 +99,14 @@ export default function Game({
   practice = false,
   categories = false,
   token = "",
+  fixedTopic,
+  intro,
 }: {
   practice?: boolean;
   categories?: boolean;
   token?: string;
+  fixedTopic?: number;
+  intro?: string;
 }) {
   const [g, G] = useState<GameData>(),
     [busy, B] = useState(false),
@@ -111,7 +116,12 @@ export default function Game({
     [help, showHelp] = useState(false),
     [report, R] = useState(""),
     [choose, C] = useState(practice);
-  const saveKey = categories ? "whenlyCategoryRound" : "sameYearPractice";
+  const saveKey =
+    fixedTopic != null
+      ? "whenlyTopic" + fixedTopic
+      : categories
+        ? "whenlyCategoryRound"
+        : "sameYearPractice";
   const [recent, setRecent] = useState(true);
   const [pending, setPending] = useState<string>("");
   const [sound, setSound] = useState(false);
@@ -182,10 +192,13 @@ export default function Game({
               ? "returning"
               : "started",
           );
-        if (path === "practice") track("practice");
+        if (path === "practice")
+          track("practice", {
+            subject: data.topic == null ? "mixed" : names[data.topic],
+          });
         if (path.startsWith("challenges/")) track("challenge_accepted");
         if (path.endsWith("/clue") && g && data.clues.length > g.clues.length) {
-          track("clue");
+          track("clue", { mode: data.mode, round: data.ladder?.stage ?? 1 });
           if (sound) chime([523, 659]);
         }
         if (
@@ -193,7 +206,12 @@ export default function Game({
           g &&
           data.guesses.length > g.guesses.length
         ) {
-          track("guess");
+          if (
+            data.ladder &&
+            data.ladder.cleared.length > (g.ladder?.cleared.length ?? 0)
+          )
+            measure("round_cleared", { round: data.ladder.stage });
+          track("guess", { mode: data.mode, round: data.ladder?.stage ?? 1 });
           if (sound)
             chime(
               data.result
@@ -204,7 +222,17 @@ export default function Game({
                   ? [494, 370]
                   : [370, 494],
             );
-          if (data.result) track(data.score ? "completed" : "failed");
+          if (data.result)
+            track(
+              (data.ladder ? data.ladder.cleared.length === 3 : data.score > 0)
+                ? "completed"
+                : "failed",
+              {
+                mode: data.mode,
+                round: data.ladder?.stage ?? 1,
+                score: data.score,
+              },
+            );
         }
       }
       if (categories && data.topic != null) setRecent(!!data.recent);
@@ -315,7 +343,12 @@ export default function Game({
         <div className="desk">
           {categories ? (
             <section className="topic-picker">
-              <h1>Choose a category</h1>
+              <h1>
+                {fixedTopic == null
+                  ? "Choose a category"
+                  : names[fixedTopic] + " quiz"}
+              </h1>
+              {intro && <p>{intro}</p>}
               <p>
                 One year. Three clues from your favorite subject. Play as often
                 as you like.
@@ -344,6 +377,7 @@ export default function Game({
               </div>
               <div className="topic-list">
                 {names.map((name, k) => {
+                  if (fixedTopic != null && fixedTopic !== k) return null;
                   const Icon = icons[k];
                   return (
                     <button
@@ -361,7 +395,7 @@ export default function Game({
                       <span>
                         <Icon />
                       </span>
-                      {name}
+                      {fixedTopic != null ? "Play " + name : name}
                       <ChevronRight />
                     </button>
                   );
@@ -402,6 +436,10 @@ export default function Game({
       </main>
     );
   const changeMode = () => {
+    if (fixedTopic != null) {
+      location.assign("/categories");
+      return;
+    }
     sequence.current++;
     try {
       sessionStorage.removeItem(saveKey);
@@ -457,7 +495,13 @@ export default function Game({
                 aria-current={ladder.stage === i + 1 ? "step" : undefined}
                 data-done={i < ladder.cleared.length}
               >
-                <b>{i < ladder.cleared.length ? "✓" : i + 1}</b>
+                <b>
+                  {i < ladder.cleared.length ? (
+                    <Check aria-label="Completed" strokeWidth={3} />
+                  ) : (
+                    i + 1
+                  )}
+                </b>
                 {name}
               </li>
             ))}
