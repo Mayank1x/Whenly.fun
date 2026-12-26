@@ -569,3 +569,71 @@ def test_site_totals(monkeypatch):
     for seconds in [-1, 0, 61, "10"]:
         with pytest.raises(ValidationError):
             main.VisibleTime(event="visible_time", seconds=seconds)
+
+def test_request_limits_and_private_errors():
+    from main import MAX_BODY
+    c = client()
+    result = c.post("metrics", json={"event": "unrecognized-private-value"})
+    assert result.status_code == 422
+    assert "unrecognized-private-value" not in result.text
+    assert c.post("daily", content="text").status_code == 415
+    assert c.post("daily", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+    large = c.post("daily", content=b"x" * (MAX_BODY + 1))
+    assert large.status_code == 413
+    assert large.headers["Cache-Control"] == "private, no-store"
+    assert large.headers["X-Content-Type-Options"] == "nosniff"
+    assert large.headers["X-Frame-Options"] == "DENY"
+    assert c.post("daily", json={}).status_code == 200
+
+
+def test_request_limit_with_streamed_body():
+    import asyncio
+    from main import MAX_BODY, RequestLimit
+    from unittest.mock import AsyncMock
+
+    async def run():
+        downstream = AsyncMock()
+        receive = AsyncMock(side_effect=[
+            {"type": "http.request", "body": b"a" * MAX_BODY, "more_body": True},
+            {"type": "http.request", "body": b"b"},
+        ])
+        send = AsyncMock()
+        await RequestLimit(downstream)(
+            {"type": "http", "method": "POST", "headers": []}, receive, send
+        )
+        downstream.assert_not_awaited()
+        assert send.await_args_list[0].args[0]["status"] == 413
+
+    asyncio.run(run())
+
+
+def test_google_session_lifecycle(monkeypatch):
+    import main
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from fastapi.responses import RedirectResponse
+
+    provider = SimpleNamespace(
+        authorize_redirect=AsyncMock(return_value=RedirectResponse("/mock-google")),
+        authorize_access_token=AsyncMock(return_value={
+            "userinfo": {"email_verified": True, "sub": uid()}
+        }),
+    )
+    monkeypatch.setattr(main, "google", True)
+    monkeypatch.setattr(main, "oauth", SimpleNamespace(google=provider))
+    c = client()
+    assert c.post("profile").status_code == 200
+    guest = c.cookies["whenly"]
+    assert c.get("login", follow_redirects=False).is_redirect
+    assert c.get("callback", follow_redirects=False).is_redirect
+    signed = c.cookies["whenly"]
+    assert signed != guest
+    assert c.get("identity").json()["verified"]
+    assert c.get("login", follow_redirects=False).is_redirect
+    assert c.cookies.get("whenly_oauth")
+    assert c.post("logout").status_code == 200
+    assert not c.cookies.get("whenly_oauth")
+    assert not c.cookies.get("whenly")
+    with DB.begin() as db:
+        assert db.get(Session, main.digest(guest)) is None
+        assert db.get(Session, main.digest(signed)) is None

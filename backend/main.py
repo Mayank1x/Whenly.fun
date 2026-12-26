@@ -4,6 +4,7 @@ from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 import asyncio
 from fastapi import FastAPI, Request, Response, Depends, Query, APIRouter
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import RedirectResponse, JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
 from authlib.integrations.starlette_client import OAuth
@@ -57,7 +58,10 @@ async def lifespan(app):
     task.cancel()
 
 
-app = FastAPI(title="Whenly", version="1.0", lifespan=lifespan)
+app = FastAPI(
+    title="Whenly", version="1.0", lifespan=lifespan,
+    openapi_url=None if PROD else "/openapi.json",
+)
 router = APIRouter(prefix="/api/v1")
 app.add_middleware(
     SessionMiddleware,
@@ -77,6 +81,61 @@ if google:
         client_kwargs={"scope": "openid email"},
     )
 
+MAX_BODY = 32768  # Includes room for JSON escaping in contact messages.
+
+
+class RequestLimit:
+    """Bound JSON bodies before parsing, including requests without a length."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "POST":
+            return await self.app(scope, receive, send)
+        headers = dict(scope["headers"])
+        size = headers.get(b"content-length", b"0")
+        if not size.isdigit() or len(size) > 10:
+            return await JSONResponse({"detail": "Invalid size."}, 400)(scope, receive, send)
+        limit = JSONResponse({"detail": "Request too large."}, 413)
+        if int(size) > MAX_BODY:
+            return await limit(scope, receive, send)
+        data = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            if len(data) + len(chunk) > MAX_BODY:
+                return await limit(scope, receive, send)
+            data.extend(chunk)
+            if not message.get("more_body"):
+                break
+        media = headers.get(b"content-type", b"").split(b";", 1)[0].strip().lower()
+        if data and media != b"application/json":
+            return await JSONResponse({"detail": "Expected JSON."}, 415)(scope, receive, send)
+
+        pending = True
+
+        async def bounded_receive():
+            nonlocal pending
+            if pending:
+                pending = False
+                return {"type": "http.request", "body": bytes(data), "more_body": False}
+            return await receive()
+
+        await self.app(scope, bounded_receive, send)
+
+
+app.add_middleware(RequestLimit)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(req, exc):
+    # Do not echo submitted fields or values to clients.
+    return JSONResponse({"detail": "Check your input and try again."}, 422)
+
+
 hits = defaultdict(deque)
 
 
@@ -84,6 +143,7 @@ hits = defaultdict(deque)
 async def guard(req: Request, next_call):
     if req.method != "GET" and (
         req.headers.get("x-whenly") != "1" or req.headers.get("origin", URL) != URL
+        or req.headers.get("sec-fetch-site") == "cross-site"
     ):
         return JSONResponse({"detail": "Request origin rejected."}, 403)
     ip = req.client.host if req.client else "unknown"
@@ -97,13 +157,23 @@ async def guard(req: Request, next_call):
         q.popleft()
     if len(q) >= 180:
         return JSONResponse(
-            {"detail": "Please wait a minute before trying again."}, 429
+            {"detail": "Please wait a minute before trying again."}, 429,
+            headers={"Retry-After": "60"},
         )
     q.append(stamp)
-    r = await next_call(req)
-    r.headers["Cache-Control"] = "private, no-store"
-    r.headers["X-Content-Type-Options"] = "nosniff"
-    return r
+    return await next_call(req)
+
+
+@app.middleware("http")
+async def protect_response(req: Request, next_call):
+    response = await next_call(req)
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    if PROD:
+        response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+    return response
 
 
 @app.exception_handler(SQLAlchemyError)
@@ -214,7 +284,8 @@ async def callback(req: Request, db=Depends(transaction)):
 @router.post("/logout")
 def logout(req: Request, res: Response, db=Depends(transaction)):
     db.query(Session).filter_by(id=digest(req.cookies.get("whenly", ""))).delete()
-    res.delete_cookie("whenly")
+    req.session.clear()
+    res.delete_cookie("whenly", httponly=True, secure=PROD, samesite="lax")
     return {"ok": True}
 
 

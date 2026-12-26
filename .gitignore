@@ -14,3 +14,10 @@ __pycache__/
 production.env
 .env.production
 *.dump
+
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+.vercel/
