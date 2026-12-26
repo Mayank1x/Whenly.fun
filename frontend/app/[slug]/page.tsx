@@ -4,7 +4,6 @@ import { ArchiveList, ContactForm } from "../support";
 import Game from "../game";
 import { Board } from "../account";
 import { routes, archive } from "../site";
-import { PrivacyPreference } from "../analytics";
 import { Consent } from "../optional";
 type Props = { params: Promise<{ slug: string }> };
 const pages: Record<string, [string, string]> = {
@@ -245,26 +244,25 @@ export default async function Public({ params }: Props) {
               privacy policies.
             </p>
             <p>
-              Optional usage counts and sponsor content are off by default.
-              Where available, enabling sponsor content allows the provider to
-              receive connection information such as your IP address.
+              Sponsor content is off by default. Where available, enabling
+              sponsor content allows the provider to receive connection
+              information such as your IP address.
             </p>
             <Consent />
             <h2>Site activity</h2>
             <p>
-              Whenly counts page loads and share actions by day. These counters
-              store only the date, action and total. They skip browsers with an
-              earlier decline, Do Not Track or Global Privacy Control enabled.
+              Whenly counts page loads and seconds in a focused, visible tab. We
+              store totals without a visitor ID. These measurements can miss
+              short visits or include time when someone leaves a tab open.
             </p>
-            <h2>Google Analytics</h2>
             <p>
-              If enabled, Google Analytics uses cookies to measure page visits,
-              clues, guesses, scores and sharing actions with your permission.
-              This is off by default. Turning it off stops future tracking on
-              this browser. You can clear stored cookies in your browser
-              settings.
+              We use Google Analytics in cookieless mode for traffic and
+              engagement. Google receives requests that can include device and
+              connection information. Whenly sends no custom events for guesses,
+              category choices, scores or shares. We skip these analytics for
+              prior opt-outs and browsers indicating Do Not Track or Global
+              Privacy Control.
             </p>
-            <PrivacyPreference />
             <h2>Messages and privacy requests</h2>
             <p>
               We store contact messages with your player ID, time, topic and any

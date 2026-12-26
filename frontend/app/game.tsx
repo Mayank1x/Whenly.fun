@@ -22,8 +22,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { api, Modal, Rules } from "./ui";
-import { measure } from "./analytics";
-import { track, Ad } from "./optional";
+import { Ad } from "./optional";
 import { Result, Practice } from "./extras";
 const names = [
   "World Events",
@@ -186,19 +185,7 @@ export default function Game({
       )
         return;
       if (!silent) {
-        if (path === "daily")
-          track(
-            data.guesses.length || data.clues.length > 1 || data.result
-              ? "returning"
-              : "started",
-          );
-        if (path === "practice")
-          track("practice", {
-            subject: data.topic == null ? "mixed" : names[data.topic],
-          });
-        if (path.startsWith("challenges/")) track("challenge_accepted");
         if (path.endsWith("/clue") && g && data.clues.length > g.clues.length) {
-          track("clue", { mode: data.mode, round: data.ladder?.stage ?? 1 });
           if (sound) chime([523, 659]);
         }
         if (
@@ -206,12 +193,6 @@ export default function Game({
           g &&
           data.guesses.length > g.guesses.length
         ) {
-          if (
-            data.ladder &&
-            data.ladder.cleared.length > (g.ladder?.cleared.length ?? 0)
-          )
-            measure("round_cleared", { round: data.ladder.stage });
-          track("guess", { mode: data.mode, round: data.ladder?.stage ?? 1 });
           if (sound)
             chime(
               data.result
@@ -221,17 +202,6 @@ export default function Game({
                 : data.guesses.at(-1)?.hint === "Earlier"
                   ? [494, 370]
                   : [370, 494],
-            );
-          if (data.result)
-            track(
-              (data.ladder ? data.ladder.cleared.length === 3 : data.score > 0)
-                ? "completed"
-                : "failed",
-              {
-                mode: data.mode,
-                round: data.ladder?.stage ?? 1,
-                score: data.score,
-              },
             );
         }
       }

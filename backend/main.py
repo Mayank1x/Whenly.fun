@@ -621,30 +621,26 @@ app.include_router(router)
 
 
 class Event(Strict):
-    event: Literal[
-        "page_view",
-        "share_action",
-        "started",
-        "returning",
-        "clue",
-        "guess",
-        "completed",
-        "failed",
-        "shared",
-        "challenge_created",
-        "challenge_accepted",
-        "practice",
-    ]
+    event: Literal["page_view"]
+
+
+class VisibleTime(Strict):
+    event: Literal["visible_time"]
+    seconds: int = Field(ge=1, le=60)
 
 
 @app.post("/api/v1/metrics")
-def metrics(body: Event, db=Depends(transaction)):
-    if body.event not in {"page_view", "share_action"}:
-        check(os.getenv("ANALYTICS") == "1")
+def metrics(body: Event | VisibleTime, db=Depends(transaction)):
+    stamp = now()
+    # Minute totals let the owner estimate concurrent tabs without a session ID.
+    key, amount = ("page_view", 1)
+    if isinstance(body, VisibleTime):
+        key, amount = stamp.strftime("focus:%H%M"), body.seconds
     db.execute(
         text(
-            "insert into metrics (day,event,count) values (:day,:event,1) on conflict(day,event) do update set count=metrics.count+1"
+            "insert into metrics (day,event,count) values (:day,:event,:amount) "
+            "on conflict(day,event) do update set count=metrics.count+excluded.count"
         ),
-        dict(day=now().date(), event=body.event),
+        dict(day=stamp.date(), event=key, amount=amount),
     )
     return {"ok": True}

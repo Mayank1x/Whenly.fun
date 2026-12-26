@@ -1,135 +1,127 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
-// Keep development and preview visits out of the public site's GA4 stream.
-const id =
-  process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() ??
-  (typeof window !== "undefined" &&
-  window.location.hostname === "www.whenly.fun"
-    ? "G-4KHNP5N63K"
-    : undefined);
-const key = "whenly-ga-consent";
 declare global {
   interface Window {
     dataLayer?: unknown[];
     gtag?: (...args: unknown[]) => void;
   }
 }
-function preference() {
+
+function skipMeasurement() {
+  if (
+    navigator.doNotTrack === "1" ||
+    ("globalPrivacyControl" in navigator && navigator.globalPrivacyControl)
+  )
+    return true;
   try {
-    return localStorage.getItem(key);
+    return (
+      localStorage.getItem("whenly-ga-consent") === "no" ||
+      localStorage.getItem("whenly-metrics") === "no"
+    );
   } catch {
-    return "no";
+    return true;
   }
 }
-function eligible() {
-  return (
-    id &&
-    /^G-[A-Z0-9]+$/.test(id) &&
-    !location.pathname.startsWith("/challenge/")
-  );
-}
-function start() {
-  if (!eligible() || preference() !== "yes" || window.gtag) return;
+
+function startGoogle(production: boolean) {
+  const id =
+    process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() ??
+    (production ? "G-4KHNP5N63K" : undefined);
+  if (
+    !id ||
+    !/^G-[A-Z0-9]+$/.test(id) ||
+    window.gtag ||
+    location.pathname.startsWith("/challenge/")
+  )
+    return;
   window.dataLayer = window.dataLayer || [];
   window.gtag = function () {
     window.dataLayer!.push(arguments);
   };
+  // Never infer consent from a visit. Configure before the tag loads.
+  window.gtag("consent", "default", {
+    analytics_storage: "denied",
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    ad_personalization: "denied",
+  });
+  window.gtag("set", "ads_data_redaction", true);
   window.gtag("js", new Date());
   window.gtag("config", id, {
-    page_location: location.origin + location.pathname,
+    page_location: location.origin + "/",
+    page_title: "Whenly",
     page_referrer: "",
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
+    allow_enhanced_conversions: false,
   });
-  const script = document.createElement("script");
-  script.async = true;
-  script.referrerPolicy = "no-referrer";
-  script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
-  document.head.appendChild(script);
+  const tag = document.createElement("script");
+  tag.async = true;
+  tag.referrerPolicy = "no-referrer";
+  tag.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
+  document.head.appendChild(tag);
 }
-export function measure(
-  event: string,
-  fields?: Record<string, string | number>,
+
+function count(
+  body: { event: "page_view" } | { event: "visible_time"; seconds: number },
 ) {
-  if (!eligible() || preference() !== "yes") return;
-  start();
-  window.gtag?.("event", "whenly_" + event, fields ?? {});
-}
-// Only fixed, coarse counters. Never send the URL, session or a player identifier.
-export function count(event: "page_view" | "share_action") {
-  if (
-    location.hostname !== "www.whenly.fun" ||
-    preference() === "no" ||
-    navigator.doNotTrack === "1" ||
-    ("globalPrivacyControl" in navigator && navigator.globalPrivacyControl)
-  )
-    return;
-  try {
-    if (localStorage.getItem("whenly-metrics") === "no") return;
-  } catch {
-    return;
-  }
   void fetch("/api/v1/metrics", {
     method: "POST",
-    headers: { "X-Whenly": "1", "Content-Type": "application/json" },
-    body: JSON.stringify({ event }),
+    headers: { "Content-Type": "application/json", "X-Whenly": "1" },
     credentials: "omit",
     referrerPolicy: "no-referrer",
     keepalive: true,
+    body: JSON.stringify(body),
   }).catch(() => {});
 }
 let counted = false;
 export function Analytics() {
   useEffect(() => {
+    if (skipMeasurement()) return;
+    const production = location.hostname === "www.whenly.fun";
+    startGoogle(production);
+    if (!production) return;
     if (!counted) {
       counted = true;
-      count("page_view");
+      count({ event: "page_view" });
     }
-    if (!eligible()) return;
+    // Record only seconds in a visible, focused tab. No persistent session key.
+    let since: number | undefined;
+    let timer: number | undefined;
+    function flush() {
+      if (since === undefined) return;
+      const now = performance.now();
+      const seconds = Math.min(60, Math.floor((now - since) / 1000));
+      since = now;
+      if (seconds > 0 && !skipMeasurement())
+        count({ event: "visible_time", seconds });
+    }
+    function stop() {
+      window.clearInterval(timer);
+      flush();
+      since = undefined;
+    }
     function sync() {
-      if (preference() !== "yes" && window.gtag) {
-        location.reload();
-        return;
-      }
-      start();
+      if (document.hidden || !document.hasFocus()) return stop();
+      if (since !== undefined) return;
+      since = performance.now();
+      timer = window.setInterval(flush, 60000);
     }
     sync();
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("pagehide", stop);
+    window.addEventListener("pageshow", sync);
+    window.addEventListener("blur", stop);
+    window.addEventListener("focus", sync);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("pagehide", stop);
+      window.removeEventListener("pageshow", sync);
+      window.removeEventListener("blur", stop);
+      window.removeEventListener("focus", sync);
+    };
   }, []);
   return null;
-}
-
-export function PrivacyPreference() {
-  const [enabled, setEnabled] = useState<boolean>();
-  useEffect(() => {
-    if (!eligible()) return;
-    const sync = () => setEnabled(preference() === "yes");
-    sync();
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
-  }, []);
-  if (enabled === undefined) return null;
-  return (
-    <label>
-      <input
-        type="checkbox"
-        style={{ width: 20 }}
-        checked={enabled}
-        onChange={(e) => {
-          const next = e.target.checked;
-          try {
-            localStorage.setItem(key, next ? "yes" : "no");
-          } catch {
-            return;
-          }
-          setEnabled(next);
-          if (next) start();
-          else location.reload();
-        }}
-      />{" "}
-      Enable Google Analytics on this browser
-    </label>
-  );
 }

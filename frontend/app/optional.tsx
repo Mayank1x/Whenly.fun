@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import { count, measure } from "./analytics";
 const sources = {
   rail: process.env.NEXT_PUBLIC_AD_RAIL_URL,
   banner: process.env.NEXT_PUBLIC_AD_BANNER_URL,
@@ -13,27 +12,10 @@ function consentGiven() {
     return false;
   }
 }
-export function track(event: string, fields?: Record<string, string | number>) {
-  measure(event, fields);
-  if (event === "shared") count("share_action");
-  if (process.env.NEXT_PUBLIC_ANALYTICS === "1" && consentGiven())
-    void fetch("/api/v1/metrics", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Whenly": "1" },
-      body: JSON.stringify({ event }),
-      referrerPolicy: "no-referrer",
-      credentials: "omit",
-      keepalive: true,
-    }).catch(() => {});
-}
 export function Consent() {
   const [consent, C] = useState(false);
   useEffect(() => C(consentGiven()), []);
-  if (
-    process.env.NEXT_PUBLIC_ANALYTICS !== "1" &&
-    !Object.values(sources).some(Boolean)
-  )
-    return null;
+  if (!Object.values(sources).some(Boolean)) return null;
   return (
     <label>
       <input
@@ -48,7 +30,7 @@ export function Consent() {
           );
         }}
       />{" "}
-      Allow optional usage counts and sponsor content on this device
+      Allow sponsor content on this device
     </label>
   );
 }

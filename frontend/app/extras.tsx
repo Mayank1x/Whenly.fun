@@ -36,7 +36,7 @@ import {
   Copy,
   MessageCircle,
 } from "lucide-react";
-import { Ad, track } from "./optional";
+import { Ad } from "./optional";
 
 export function Result({
   g,
@@ -137,7 +137,6 @@ export function Result({
     try {
       await navigator.clipboard.writeText(s);
       M("Copied.");
-      track("shared");
     } catch {
       M(s);
     }
@@ -153,12 +152,10 @@ export function Result({
         );
         if (navigator.canShare({ files: [image] })) {
           await navigator.share({ files: [image], text });
-          track("shared");
           return;
         }
       }
       await navigator.share({ text });
-      track("shared");
     } catch (e) {
       if ((e as Error).name !== "AbortError") await copy(text);
     }
@@ -175,7 +172,6 @@ export function Result({
       const c = await api("games/" + g.id + "/challenge", {});
       const path = location.origin + "/challenge/" + c.token;
       U(path);
-      track("challenge_created");
       if (openShare) S(true);
       else await copy(path);
     } catch (e) {
@@ -189,7 +185,6 @@ export function Result({
     a.download = story ? "whenly-1080.png" : "whenly-1200.png";
     a.href = cards[story ? 1 : 0];
     a.click();
-    track("shared");
   }
   return (
     <>

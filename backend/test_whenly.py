@@ -549,16 +549,23 @@ def test_catalogue_and_popularity():
         daily_quality(Fact(**r)) == 0 and prominence(Fact(**r)) == 0 for r in rows
     )
 
+
 def test_site_totals(monkeypatch):
-    from main import Event, metrics
+    import main
     from pydantic import ValidationError
-    monkeypatch.setenv("ANALYTICS", "0")
+    stamp = now()
+    monkeypatch.setattr(main, "now", lambda: stamp)
     with DB.begin() as db:
-        for event in ["page_view","page_view","share_action"]:
-            metrics(Event(event=event), db)
-        assert db.get(Metric, (now().date(), "page_view")).count == 2
-        assert db.get(Metric, (now().date(), "share_action")).count == 1
+        for seconds in [12, 60]:
+            main.metrics(main.Event(event="page_view"), db)
+            main.metrics(main.VisibleTime(event="visible_time", seconds=seconds), db)
+        assert db.get(Metric, (stamp.date(), "page_view")).count == 2
+        assert db.get(Metric, (stamp.date(), stamp.strftime("focus:%H%M"))).count == 72
     with pytest.raises(ValidationError):
-        Event(event="page_view", user="unexpected")
-    with pytest.raises(ValidationError):
-        Event(event="private-url")
+        main.Event(event="page_view", user="unexpected")
+    for event in ["guess", "shared", "share_action", "practice"]:
+        with pytest.raises(ValidationError):
+            main.Event(event=event)
+    for seconds in [-1, 0, 61, "10"]:
+        with pytest.raises(ValidationError):
+            main.VisibleTime(event="visible_time", seconds=seconds)
