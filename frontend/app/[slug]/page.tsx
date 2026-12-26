@@ -4,6 +4,7 @@ import { ArchiveList, ContactForm } from "../support";
 import Game from "../game";
 import { Board } from "../account";
 import { routes, archive } from "../site";
+import { PrivacyPreference } from "../analytics";
 import { Consent } from "../optional";
 type Props = { params: Promise<{ slug: string }> };
 const pages: Record<string, [string, string]> = {
@@ -218,9 +219,10 @@ export default async function Public({ params }: Props) {
             <p>
               We store a player ID, guesses, revealed clues, game times, scores,
               challenges and reports to resume games, calculate rankings and
-              investigate errors. Google sign-in checks that your email is
-              verified and links your Google account identifier to your player
-              profile.
+              investigate errors. We summarize these game records to see how
+              often people play, use clues and finish each round. Google sign-in
+              checks that your email is verified and links your Google account
+              identifier to your player profile.
             </p>
             <p>
               Your leaderboard name and competitive results are public when you
@@ -248,14 +250,21 @@ export default async function Public({ params }: Props) {
               receive connection information such as your IP address.
             </p>
             <Consent />
+            <h2>Site activity</h2>
+            <p>
+              Whenly counts page loads and share actions by day. These counters
+              store only the date, action and total. They skip browsers with an
+              earlier decline, Do Not Track or Global Privacy Control enabled.
+            </p>
             <h2>Google Analytics</h2>
             <p>
               If enabled, Google Analytics uses cookies to measure page visits,
               clues, guesses, scores and sharing actions with your permission.
-              You can decline or change your choice below. Withdrawing stops
-              future tracking on this browser. You can clear stored cookies in
-              your browser settings.
+              This is off by default. Turning it off stops future tracking on
+              this browser. You can clear stored cookies in your browser
+              settings.
             </p>
+            <PrivacyPreference />
             <h2>Messages and privacy requests</h2>
             <p>
               We store contact messages with your player ID, time, topic and any

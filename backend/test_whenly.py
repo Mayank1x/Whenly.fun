@@ -548,3 +548,17 @@ def test_catalogue_and_popularity():
     assert any(
         daily_quality(Fact(**r)) == 0 and prominence(Fact(**r)) == 0 for r in rows
     )
+
+def test_site_totals(monkeypatch):
+    from main import Event, metrics
+    from pydantic import ValidationError
+    monkeypatch.setenv("ANALYTICS", "0")
+    with DB.begin() as db:
+        for event in ["page_view","page_view","share_action"]:
+            metrics(Event(event=event), db)
+        assert db.get(Metric, (now().date(), "page_view")).count == 2
+        assert db.get(Metric, (now().date(), "share_action")).count == 1
+    with pytest.raises(ValidationError):
+        Event(event="page_view", user="unexpected")
+    with pytest.raises(ValidationError):
+        Event(event="private-url")

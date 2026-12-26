@@ -622,6 +622,8 @@ app.include_router(router)
 
 class Event(Strict):
     event: Literal[
+        "page_view",
+        "share_action",
         "started",
         "returning",
         "clue",
@@ -637,7 +639,8 @@ class Event(Strict):
 
 @app.post("/api/v1/metrics")
 def metrics(body: Event, db=Depends(transaction)):
-    check(os.getenv("ANALYTICS") == "1")
+    if body.event not in {"page_view", "share_action"}:
+        check(os.getenv("ANALYTICS") == "1")
     db.execute(
         text(
             "insert into metrics (day,event,count) values (:day,:event,1) on conflict(day,event) do update set count=metrics.count+1"

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 // Keep development and preview visits out of the public site's GA4 stream.
 const id =
   process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() ??
-  (typeof window !== "undefined" && window.location.hostname === "www.whenly.fun"
+  (typeof window !== "undefined" &&
+  window.location.hostname === "www.whenly.fun"
     ? "G-4KHNP5N63K"
     : undefined);
 const key = "whenly-ga-consent";
@@ -55,54 +56,80 @@ export function measure(
   start();
   window.gtag?.("event", "whenly_" + event, fields ?? {});
 }
+// Only fixed, coarse counters. Never send the URL, session or a player identifier.
+export function count(event: "page_view" | "share_action") {
+  if (
+    location.hostname !== "www.whenly.fun" ||
+    preference() === "no" ||
+    navigator.doNotTrack === "1" ||
+    ("globalPrivacyControl" in navigator && navigator.globalPrivacyControl)
+  )
+    return;
+  try {
+    if (localStorage.getItem("whenly-metrics") === "no") return;
+  } catch {
+    return;
+  }
+  void fetch("/api/v1/metrics", {
+    method: "POST",
+    headers: { "X-Whenly": "1", "Content-Type": "application/json" },
+    body: JSON.stringify({ event }),
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    keepalive: true,
+  }).catch(() => {});
+}
+let counted = false;
 export function Analytics() {
-  const [choice, setChoice] = useState<string | null>();
-  const [settings, show] = useState(false);
   useEffect(() => {
+    if (!counted) {
+      counted = true;
+      count("page_view");
+    }
     if (!eligible()) return;
     function sync() {
-      const value = preference();
-      if (value !== "yes" && window.gtag) {
+      if (preference() !== "yes" && window.gtag) {
         location.reload();
         return;
       }
-      setChoice(value);
       start();
     }
     sync();
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
-  if (choice === undefined) return null;
-  function choose(value: string) {
-    try {
-      localStorage.setItem(key, value);
-    } catch {
-      setChoice("no");
-      return;
-    }
-    if (value === "no" && window.gtag) {
-      location.reload();
-      return;
-    }
-    setChoice(value);
-    show(false);
-    start();
-  }
+  return null;
+}
+
+export function PrivacyPreference() {
+  const [enabled, setEnabled] = useState<boolean>();
+  useEffect(() => {
+    if (!eligible()) return;
+    const sync = () => setEnabled(preference() === "yes");
+    sync();
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+  if (enabled === undefined) return null;
   return (
-    <aside className="metrics-choice" aria-label="Analytics preferences">
-      {choice && !settings ? (
-        <button onClick={() => show(true)}>Analytics settings</button>
-      ) : (
-        <>
-          <p>
-            Allow Google Analytics cookies to measure visits and game progress?{" "}
-            <a href="/privacy">Privacy policy</a>
-          </p>
-          <button onClick={() => choose("no")}>Decline</button>
-          <button onClick={() => choose("yes")}>Allow analytics</button>
-        </>
-      )}
-    </aside>
+    <label>
+      <input
+        type="checkbox"
+        style={{ width: 20 }}
+        checked={enabled}
+        onChange={(e) => {
+          const next = e.target.checked;
+          try {
+            localStorage.setItem(key, next ? "yes" : "no");
+          } catch {
+            return;
+          }
+          setEnabled(next);
+          if (next) start();
+          else location.reload();
+        }}
+      />{" "}
+      Enable Google Analytics on this browser
+    </label>
   );
 }
