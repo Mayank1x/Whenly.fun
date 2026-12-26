@@ -1,13 +1,6 @@
 "use client";
 import { useEffect } from "react";
 
-declare global {
-  interface Window {
-    dataLayer?: unknown[];
-    gtag?: (...args: unknown[]) => void;
-  }
-}
-
 function skipMeasurement() {
   if (
     navigator.doNotTrack === "1" ||
@@ -31,36 +24,19 @@ function startGoogle(production: boolean) {
   if (
     !id ||
     !/^G-[A-Z0-9]+$/.test(id) ||
-    window.gtag ||
-    location.pathname.startsWith("/challenge/")
+    location.pathname.startsWith("/challenge/") ||
+    document.getElementById("traffic-frame")
   )
     return;
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = function () {
-    window.dataLayer!.push(arguments);
-  };
-  // Never infer consent from a visit. Configure before the tag loads.
-  window.gtag("consent", "default", {
-    analytics_storage: "denied",
-    ad_storage: "denied",
-    ad_user_data: "denied",
-    ad_personalization: "denied",
-  });
-  window.gtag("set", "ads_data_redaction", true);
-  window.gtag("js", new Date());
-  window.gtag("config", id, {
-    page_location: location.origin + "/",
-    page_title: "Whenly",
-    page_referrer: "",
-    allow_google_signals: false,
-    allow_ad_personalization_signals: false,
-    allow_enhanced_conversions: false,
-  });
-  const tag = document.createElement("script");
-  tag.async = true;
-  tag.referrerPolicy = "no-referrer";
-  tag.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
-  document.head.appendChild(tag);
+  // Google's automatic page view can ignore page_location overrides.
+  // Isolate the tag from the game DOM, title, address and link interactions.
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  frame.id = "traffic-frame";
+  frame.title = "Site traffic";
+  frame.referrerPolicy = "no-referrer";
+  frame.src = "/traffic.html#" + id;
+  document.body.appendChild(frame);
 }
 
 function count(
