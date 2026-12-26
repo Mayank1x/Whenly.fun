@@ -1,7 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 
-const id = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim();
+// Keep development and preview visits out of the public site's GA4 stream.
+const id =
+  process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() ??
+  (typeof window !== "undefined" && window.location.hostname === "www.whenly.fun"
+    ? "G-4KHNP5N63K"
+    : undefined);
 const key = "whenly-ga-consent";
 declare global {
   interface Window {
