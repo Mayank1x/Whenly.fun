@@ -97,6 +97,14 @@ export function Result({
       live = false;
     };
   }, [share, cards.length, g.id, label]);
+  const milestone =
+    [3, 7, 14, 30, 60, 100].find((n) => n > r.streak) ??
+    (Math.floor(r.streak / 50) + 1) * 50;
+  const rounds = ["Easy", "Medium", "Hard"].map((name, i) => ({
+    name,
+    points: g.ladder?.cleared[i],
+    missed: g.ladder?.stage === i + 1 && g.ladder.cleared[i] == null,
+  }));
   const blocks =
     g.guesses
       .map((x) =>
@@ -115,9 +123,16 @@ export function Result({
         g.guesses.length +
         "/5 guesses",
     g.ladder
-      ? ["Easy", "Medium", "Hard"]
-          .map((label, i) => label + " " + (g.ladder!.cleared[i] ?? "—"))
-          .join(" · ")
+      ? rounds
+          .map(
+            ({ name, points, missed }) =>
+              (points != null ? "🟩" : missed ? "🟥" : "⬜") +
+              " " +
+              name +
+              "  " +
+              (points ?? (missed ? 0 : "—")),
+          )
+          .join("\n")
       : blocks,
     ...(rank ? ["Daily rank #" + rank.rank] : []),
     (g.ladder?.clues ?? g.clues.length) +
@@ -146,7 +161,11 @@ export function Result({
     try {
       if (cards[0] && navigator.canShare) {
         const image = new File(
-          [await (await fetch(cards[0])).blob()],
+          [
+            Uint8Array.from(atob(cards[0].split(",")[1]), (c) =>
+              c.charCodeAt(0),
+            ),
+          ],
           "whenly.png",
           { type: "image/png" },
         );
@@ -272,7 +291,11 @@ export function Result({
           <button
             className="primary"
             disabled={preparing}
-            onClick={() => challenge(true)}
+            onClick={() => {
+              M("");
+              if (g.mode === "daily") S(true);
+              else void challenge(true);
+            }}
           >
             <Share2 />
             Share result
@@ -354,6 +377,27 @@ export function Result({
                 </span>
               ))}
             </div>
+            <p className="streak-goal">
+              {r.streak === 0 ? (
+                "Clear all three rounds tomorrow to start a streak."
+              ) : (
+                <>
+                  {" "}
+                  {[3, 7, 14, 30, 60, 100].includes(r.streak) && (
+                    <strong>{r.streak}-day milestone reached! </strong>
+                  )}
+                  {milestone - r.streak === 1
+                    ? "One more win"
+                    : milestone - r.streak + " more daily wins"}{" "}
+                  to reach {milestone} days.
+                  <progress
+                    aria-label="Daily streak goal"
+                    max={milestone}
+                    value={r.streak}
+                  />
+                </>
+              )}
+            </p>
             <a href="/categories">
               Keep playing by category <ArrowRight />
             </a>
@@ -390,8 +434,15 @@ export function Result({
           )}
 
           <p className="share-copy">
-            Your score and challenge link are ready. The year stays hidden.
+            {url
+              ? "Includes your challenge link."
+              : "Includes the daily game link."}{" "}
+            No answers revealed.
           </p>
+          <details className="share-text">
+            <summary>Preview text</summary>
+            <p>{text}</p>
+          </details>
           <div className="share-buttons">
             <button onClick={send} className="primary">
               <Share2 /> Share

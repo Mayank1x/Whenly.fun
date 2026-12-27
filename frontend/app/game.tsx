@@ -24,7 +24,9 @@ import {
 } from "lucide-react";
 import { api, Modal, Rules } from "./ui";
 import { Ad } from "./optional";
-import { Result, Practice } from "./extras";
+import dynamic from "next/dynamic";
+const Result = dynamic(() => import("./extras").then((m) => m.Result));
+const Practice = dynamic(() => import("./extras").then((m) => m.Practice));
 const names = [
   "World Events",
   "Technology",
@@ -438,12 +440,18 @@ export default function Game({
     timeZone: "UTC",
   });
   function guess() {
-    if (!g) return;
+    if (!g || busy || lock.current) return;
     const n = Number(year);
-    if (g.guesses.some((x) => x.year === n))
-      return E("You already tried that year.");
-    if (!/^\d{4}$/.test(year) || n < g.low || n > g.high)
-      return E("Enter a year from " + g.low + " to " + g.high + ".");
+    const duplicate = g.guesses.some((x) => x.year === n);
+    if (duplicate || !/^\d{4}$/.test(year) || n < g.low || n > g.high) {
+      input.current?.focus();
+      input.current?.select();
+      return E(
+        duplicate
+          ? "You already tried that year."
+          : "Enter a year from " + g.low + " to " + g.high + ".",
+      );
+    }
     void run("games/" + g.id + "/guess", { year: n });
   }
   return (
@@ -670,11 +678,20 @@ export default function Game({
                     }}
                     maxLength={4}
                     inputMode="numeric"
+                    enterKeyHint="go"
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Enter" &&
+                        (e.repeat || e.nativeEvent.isComposing)
+                      )
+                        e.preventDefault();
+                    }}
                     autoComplete="off"
                   />
                 </label>
                 <button
                   className="primary"
+                  type="submit"
                   disabled={busy}
                   aria-busy={pending === "guess"}
                 >

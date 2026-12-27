@@ -6,6 +6,18 @@ import { PlayerShell } from "./ui";
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-theme="light" suppressHydrationWarning>
+      <head>
+        {" "}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `if(location.pathname==="/"){window.whenlyDaily = fetch("/api/v1/daily", {method:"POST",priority:"high", cache:"no-store",headers:{"X-Whenly":"1","Content-Type":"application/json"},body:"{}"}).catch(()=>null);window.whenlyProfile=window.whenlyDaily.then(r=>r?.ok?r.clone().json():null).then(d=>{
+if(d&&!d.result&&d.clues?.length){
+ const display=()=>{const el=document.getElementById("opening-clue");if(el)el.textContent=d.clues[d.clues.length-1].text};
+ if(document.getElementById("opening-clue")) display();else if(document.readyState==="loading") {const observer=new MutationObserver(()=>{if(document.getElementById("opening-clue")){display();observer.disconnect()}});observer.observe(document.documentElement,{childList:true,subtree:true});document.addEventListener("DOMContentLoaded",()=>observer.disconnect(),{once:true})}
+}return d?.profile}).catch(()=>null)}`,
+          }}
+        />
+      </head>
       <body>
         <script
           dangerouslySetInnerHTML={{

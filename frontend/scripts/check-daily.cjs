@@ -1,0 +1,146 @@
+// Run from frontend after npm run build with NODE_ENV=production. All game traffic is mocked.
+const assert = require("node:assert/strict"),
+  app = require("next")({ dev: false });
+async function run(host) {
+  const b = await require("playwright-core").chromium.launch({
+    channel: process.env.BROWSER_CHANNEL || "msedge",
+  });
+  try {
+    const page = await b.newPage();
+    page.setDefaultTimeout(10000);
+    await page.setViewportSize({ width: 360, height: 800 });
+    let n = 0;
+    const errors = [];
+    page.on(
+      "pageerror",
+      (e) => console.log(e.message) || errors.push(e.message),
+    );
+    page.on("console", (m) => {
+      if (/content security policy|refused to frame/i.test(m.text()))
+        errors.push(m.text().slice(0, 250));
+    });
+    await page.route("https://www.googletagmanager.com/**", (r) => {
+      return r.fulfill({ body: "", contentType: "application/javascript" });
+    });
+    let daily = 0,
+      challenges = 0;
+    const game = {
+      id: "123",
+      date: new Date().toISOString().slice(0, 10),
+      number: 1,
+      mode: "daily",
+      low: 1900,
+      high: 2026,
+      clues: [{ category: 2, text: "Sample clue" }],
+      guesses: [],
+      score: 0,
+      remaining: 4500,
+      max: 5,
+      ladder: {
+        stage: 1,
+        cleared: [],
+        categories: [2, 3, 4, 5],
+        available: 1000,
+        guesses: 0,
+        clues: 1,
+      },
+      profile: { name: "Guest", verified: false, google: true },
+    };
+    await page.route("**/api/**", async (r) => {
+      const q = r.request().url();
+      if (q.endsWith("/daily")) {
+        daily++;
+        return r.fulfill({ json: game });
+      }
+      if (q.endsWith("/challenge")) {
+        challenges++;
+        return r.fulfill({ json: { token: "abc" } });
+      }
+      if (q.endsWith("/guess")) {
+        n++;
+        await new Promise((r) => setTimeout(r, 650));
+        return r.fulfill({
+          json:
+            n % 2
+              ? { ...game, guesses: [{ hint: "Later", year: 2002 }], low: 2003 }
+              : {
+                  ...game,
+                  score: 2900,
+                  guesses: [{ year: 2003, hint: "Correct" }],
+                  ladder: {
+                    ...game.ladder,
+                    stage: 3,
+                    cleared: [1000, 1000, 900],
+                    guesses: 4,
+                    clues: 3,
+                  },
+                  result: {
+                    title: "Perfect",
+                    year: 2003,
+                    duration: 7000,
+                    streak: 3,
+                    week: [{ day: game.date, score: 2900 }],
+                  },
+                },
+        });
+      }
+      return r.fulfill({ json: game.profile });
+    });
+    for (const theme of ["light", "dark"]) {
+      await page.addInitScript((t) => (localStorage.theme = t), theme);
+      await page.goto(host + "/");
+      assert.equal(
+        await page.locator("html").getAttribute("data-theme"),
+        theme,
+      );
+      const btn = page.locator(".guess button");
+      await btn.waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      await page.locator(".entry input").fill("2002");
+      const pos = () =>
+        btn.evaluate((b) => b.getBoundingClientRect().top + scrollY);
+      const y = await pos();
+      await btn.click();
+      await btn.evaluate((b) => b.click());
+      await page.waitForTimeout(80);
+      const yy = await pos();
+      assert.deepEqual(
+        await btn.evaluate((b) => [
+          getComputedStyle(b).opacity,
+          b.disabled,
+          b.getAttribute("aria-busy"),
+        ]),
+        ["1", true, "true"],
+      );
+      assert.ok(Math.abs(yy - y) < 2);
+      await page.getByText("Later", { exact: true }).waitFor();
+      assert.ok(n % 2);
+      await page.locator(".entry input").fill("2003");
+      await btn.click();
+      await page.getByText("Share result", { exact: true }).click();
+      await page.locator("dialog .card-preview").waitFor();
+      const text = new URL(
+        await page.locator('dialog a[href*="wa.me"]').getAttribute("href"),
+      ).searchParams.get("text");
+      assert.ok(!text.includes("2003") && text.includes("Hard  900"));
+      assert.equal(challenges, 0);
+      assert.equal(await page.locator("progress").getAttribute("max"), "7");
+    }
+    assert.equal(n, 4);
+    assert.equal(daily, 2);
+    assert.deepEqual(errors, []);
+  } finally {
+    await b.close();
+  }
+}
+app.prepare().then(() => {
+  let s = require("http").createServer(app.getRequestHandler());
+  s.listen(0, "127.0.0.1", () =>
+    run("http://127.0.0.1:" + s.address().port)
+      .then(() => process.exit(0))
+      .catch((e) => {
+        console.log(e);
+        process.exit(1);
+      }),
+  );
+});

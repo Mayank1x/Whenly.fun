@@ -679,6 +679,22 @@ def schedule_levels(db, facts, today, days=35):
             groups[f.year][f.category].append((rating, f))
     # Openers have their own history. A popular hint should not be
     # disqualified as a future opener just because it was available to reveal.
+    # Compute eligibility once per catalogue instead of rescanning every day.
+    # Two sources can describe the same event with different IDs.
+    def event_key(f):
+        return " ".join(incident_text(f).casefold().split()).rstrip(".")
+
+    keys = {f.id: event_key(f) for topics in groups.values()
+            for choices in topics.values() for _, f in choices}
+    openings = [
+        {
+            year: [f for choices in topics.values() for r, f in choices
+                   if opening_candidate(stage, r, f)]
+            for year, topics in groups.items()
+            if len(topics) >= 4 and year >= floor
+        }
+        for stage, floor in enumerate([2000, 1985, 1975])
+    ]
     recent = []
     used = {}
     opened = {}
@@ -695,23 +711,18 @@ def schedule_levels(db, facts, today, days=35):
             for slot, level in enumerate(d.levels):
                 recent_topics[slot].append(level['categories'][0])
                 recent.append(level["year"])
-                opened[level["facts"][0]] = d.date.toordinal()
+                first = level["facts"][0]
+                opened[keys.get(first, first)] = d.date.toordinal()
                 for fid in level["facts"]:
-                    used[fid] = d.date.toordinal()
+                    used[keys.get(fid, fid)] = d.date.toordinal()
             continue
         if d.date < today:
             continue
         rng = random.Random(SEED + "ladder:" + str(d.date))
         levels = []
-        for stage, floor in enumerate([2000, 1985, 1975]):
-            eligible = [
-                y
-                for y, topics in groups.items()
-                if y >= floor
-                and len(topics) >= 4
-                and y not in [x["year"] for x in levels]
-                and any(opening_candidate(stage, r, f) for choices in topics.values() for r, f in choices)
-            ]
+        for stage, choices_by_year in enumerate(openings):
+            eligible = [y for y, options in choices_by_year.items()
+                        if options and y not in [x["year"] for x in levels]]
             if not eligible:
                 raise ValueError(
                     "Insufficient curated years for stage " + str(stage + 1)
@@ -727,8 +738,8 @@ def schedule_levels(db, facts, today, days=35):
                 # Prefer unused openers, then the oldest repeat. Suppress a
                 # clue used recently as an optional hint when possible.
                 return (
-                    opened.get(f.id, 0),
-                    int(today_number - used.get(f.id, 0) <= 7),
+                    opened.get(keys[f.id], 0),
+                    int(today_number - used.get(keys[f.id], 0) <= 7),
                     recent_topics[stage][-4:].count(f.category),
                     clue_priority(f),
                     prominence(f),
@@ -740,18 +751,13 @@ def schedule_levels(db, facts, today, days=35):
             candidates = []
             for y in years:
                 option = min(
-                    (
-                        f
-                        for choices in groups[y].values()
-                        for r, f in choices
-                        if opening_candidate(stage, r, f)
-                    ),
+                    choices_by_year[y],
                     key=opener_order,
                 )
                 candidates.append(option)
             anchor = min(candidates, key=opener_order)
             y = anchor.year
-            opened[anchor.id] = today_number
+            opened[keys[anchor.id]] = today_number
             recent.append(y)
             recent_topics[stage].append(anchor.category)
             chosen = [anchor]
@@ -761,11 +767,11 @@ def schedule_levels(db, facts, today, days=35):
                         min(
                             choices,
                             key=lambda pair: (
-                                int(today_number - used.get(pair[1].id, 0) <= 14),
+                                int(today_number - used.get(keys[pair[1].id], 0) <= 14),
                                 clue_priority(pair[1]),
                                 pair[0],
                                 prominence(pair[1]),
-                                used.get(pair[1].id, 0),
+                                used.get(keys[pair[1].id], 0),
                                 rng.random(),
                             ),
                         )[1]
@@ -798,7 +804,7 @@ def schedule_levels(db, facts, today, days=35):
                 )
             )
             for f in chosen:
-                used[f.id] = d.date.toordinal()
+                used[keys[f.id]] = d.date.toordinal()
             # Flush parent before inserting children, including on a new schedule.
             db.flush()
             db.add_all(cs)

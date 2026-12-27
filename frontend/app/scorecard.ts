@@ -86,15 +86,23 @@ export async function scoreCard(g: GameData, label: string, story: boolean) {
     600,
   );
   const y = story ? 48 : 54;
-  if (g.ladder)
-    line(
-      g.ladder.cleared.length + " of 3 rounds cleared",
-      y + 44,
-      36,
-      ink,
-      "DM Sans Variable",
-    );
-  else
+  if (g.ladder) {
+    const ladder = g.ladder;
+    ["Easy", "Medium", "Hard"].forEach((name, i) => {
+      const points = ladder.cleared[i];
+      c.save();
+      c.translate((i - 1) * 234, 0);
+      box(-111, y, 222, 64, 14, points != null ? green : "#edf1f9");
+      line(
+        name + "  " + (points ?? (ladder.stage === i + 1 ? "0" : "—")),
+        y + 41,
+        25,
+        points != null ? "#fff" : ink,
+        "DM Sans Variable",
+      );
+      c.restore();
+    });
+  } else
     for (let i = 0; i < 5; i++) {
       const hint = g.guesses[i]?.hint,
         x = (i - 2) * 78;
@@ -141,10 +149,10 @@ export async function scoreCard(g: GameData, label: string, story: boolean) {
   c.stroke();
   line(
     story
-      ? "Play Whenly"
+      ? "Play at whenly.fun"
       : g.score
-        ? "Can you beat my score?"
-        : "Can you find the year?",
+        ? "Beat my score at whenly.fun"
+        : "Play at whenly.fun",
     -top - (story ? 65 : 31),
     story ? 40 : 30,
     green,

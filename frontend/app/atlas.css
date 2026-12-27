@@ -2606,9 +2606,24 @@ footer a:focus-visible {
 .guess button.primary:disabled {
   opacity: 1;
   cursor: progress;
+  transition: none;
   -webkit-text-fill-color: currentColor;
 }
 @media (prefers-reduced-motion: no-preference) {
   .guess .checking { animation: checking 750ms linear infinite; }
   @keyframes checking { to { transform: rotate(360deg); } }
 }
+
+.guess-direction, .guess-direction:not(:empty) {
+  display:flex;
+  align-items:center;
+  min-height:32px;
+  margin:0 0 8px;
+  padding: 3px 6px;
+}
+
+.streak-goal {font-size:14px; margin:16px auto; color:var(--muted)}
+.streak-goal progress {display:block; width:min(100%,260px);height:10px; margin:8px auto;accent-color:var(--green)}
+.share-text {font-size:14px;margin:12px 0}
+.share-text summary {cursor:pointer;color:var(--green)}
+.share-text p {white-space:pre-wrap; overflow-wrap:anywhere;user-select:all}
