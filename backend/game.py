@@ -96,10 +96,11 @@ def round_points(a):
     return points(a.extras - a.run["extras"], a.misses - a.run["misses"])
 
 
-def start(db, u, p, mode, t, key=None, levels=None):
+def new_attempt(u, p, mode, t, key=None, levels=None):
     if levels:
         p = levels[0]["id"]
-    a = Attempt(
+    return Attempt(
+        id=uid(), misses=0, extras=0, finished=False,
         user=u.id,
         puzzle=p,
         mode=mode,
@@ -115,9 +116,13 @@ def start(db, u, p, mode, t, key=None, levels=None):
             else None
         ),
     )
+
+
+def start(db, u, p, mode, t, key=None, levels=None):
+    a = new_attempt(u, p, mode, t, key, levels)
     db.add(a)
     db.flush()
-    first = db.query(Clue).filter_by(puzzle=p)
+    first = db.query(Clue).filter_by(puzzle=a.puzzle)
     if mode.startswith("topic:"):
         first = first.filter_by(category=int(mode.split(":")[1])).one()
     else:

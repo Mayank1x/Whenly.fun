@@ -622,7 +622,7 @@ def test_google_session_lifecycle(monkeypatch):
         }),
     )
     monkeypatch.setattr(main, "google", True)
-    monkeypatch.setattr(main, "oauth", SimpleNamespace(google=provider))
+    monkeypatch.setattr(main, "google_client", lambda: provider)
     c = client()
     assert c.post("profile").status_code == 200
     guest = c.cookies["whenly"]
@@ -656,3 +656,31 @@ def test_daily_maintenance_cache(monkeypatch):
         with DB.begin() as db:
             main.daily_maintenance(db, stamp)
     assert calls == [t.date(), t.date(), t.date() + timedelta(days=1)]
+
+
+def test_guest_daily_round_trips_and_resume(monkeypatch):
+    import main
+    from sqlalchemy import event
+
+    monkeypatch.setattr(main, "daily_maintenance", lambda db, t: None)
+    statements = []
+    bind = DB.kw["bind"]
+
+    def record(conn, cursor, statement, parameters, context, many):
+        statements.append(statement)
+
+    c = client()
+    event.listen(bind, "before_cursor_execute", record)
+    try:
+        r = c.post("daily")
+    finally:
+        event.remove(bind, "before_cursor_execute", record)
+    assert r.status_code == 200
+    assert len(statements) == 2
+    assert r.headers["cache-control"] == "private, no-store"
+    assert r.headers["server-timing"].startswith("daily;dur=")
+    assert "httponly" in r.headers["set-cookie"].lower()
+    saved = c.post("daily").json()
+    for field in ("id", "clues", "ladder", "profile", "score", "guesses"):
+        assert saved.get(field) == r.json().get(field)
+    assert client().post("daily").json()["id"] != saved["id"]

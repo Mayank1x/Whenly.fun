@@ -7,8 +7,8 @@ from fastapi import FastAPI, Request, Response, Depends, Query, APIRouter
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import RedirectResponse, JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
-from authlib.integrations.starlette_client import OAuth
-from sqlalchemy import func, event
+from functools import lru_cache
+from sqlalchemy import func, event, bindparam
 from sqlalchemy.exc import SQLAlchemyError
 from game import *
 from content import schedule, practice_editions
@@ -70,10 +70,15 @@ app.add_middleware(
     https_only=PROD,
     max_age=600,
 )
-oauth = OAuth()
 google = bool(os.getenv("GOOGLE_CLIENT_ID") and os.getenv("GOOGLE_CLIENT_SECRET"))
-if google:
-    oauth.register(
+
+
+@lru_cache(maxsize=1)
+def google_client():
+    from authlib.integrations.starlette_client import OAuth
+
+    oauth = OAuth()
+    return oauth.register(
         "google",
         client_id=os.environ["GOOGLE_CLIENT_ID"],
         client_secret=os.environ["GOOGLE_CLIENT_SECRET"],
@@ -195,6 +200,10 @@ def digest(token):
 def issue(db, u, res):
     token = secrets.token_urlsafe(32)
     db.add(Session(id=digest(token), user=u.id, expires=now() + timedelta(days=90)))
+    set_session_cookie(res, token)
+
+
+def set_session_cookie(res, token):
     res.set_cookie(
         "whenly",
         token,
@@ -255,14 +264,14 @@ def link(db, u, sub):
 async def login(req: Request):
     check(google, "Google sign-in is not configured.", 503)
     req.session["link"] = digest(req.cookies.get("whenly", ""))
-    return await oauth.google.authorize_redirect(req, URL + "/api/v1/callback")
+    return await google_client().authorize_redirect(req, URL + "/api/v1/callback")
 
 
 @router.get("/callback")
 async def callback(req: Request, db=Depends(transaction)):
     check(google)
     try:
-        info = (await oauth.google.authorize_access_token(req))["userinfo"]
+        info = (await google_client().authorize_access_token(req))["userinfo"]
     except Exception:
         raise HTTPException(400, "Sign-in failed. Try again.")
     key = digest(req.cookies.get("whenly", ""))
@@ -378,14 +387,69 @@ def daily_maintenance(db, t):
         _maintenance = t.date(), stamp
 
 
+# Each INSERT consumes the preceding RETURNING key, keeping foreign keys and
+# the new session in one atomic write without serial trips to the pooler.
+_GUEST_GAME = text("""
+    WITH account AS (
+        INSERT INTO users (id, name, verified)
+        VALUES (:player, :name, false) RETURNING id
+    ), guest AS (
+        INSERT INTO guest_profiles (id, created)
+        SELECT id, :started FROM account RETURNING id
+    ), login AS (
+        INSERT INTO sessions (id, "user", expires)
+        SELECT :session, id, :expires FROM guest RETURNING "user"
+    ), attempt AS (
+        INSERT INTO game_attempts
+            (id, "user", puzzle, mode, date, ranked_day, started, last_action,
+             score, finished, misses, extras, run)
+        SELECT :game, "user", :puzzle, 'daily', :day, :day, :started, :started,
+               :score, false, 0, 0, :run FROM login RETURNING id
+    )
+    INSERT INTO revealed_clues (id, attempt, clue, pos)
+    SELECT :reveal, id, :clue, 0 FROM attempt
+""").bindparams(bindparam("run", type_=JSON(none_as_null=True)))
+
+
+def first_daily(db, res, t):
+    row = (
+        db.query(Daily, Clue)
+        .select_from(Daily)
+        .join(Puzzle, Daily.id == Puzzle.id)
+        .join(Clue, Clue.puzzle == func.coalesce(Daily.levels[0]["id"].as_string(), Daily.id))
+        .filter(Daily.date == t.date(), Puzzle.verified, Clue.position == 0)
+        .one_or_none()
+    )
+    check(row, "No validated puzzle is scheduled. Please check back soon.", 503)
+    day, opening = row
+    token = secrets.token_urlsafe(32)
+    user = User(id=uid(), name="Reader" + secrets.token_hex(6), verified=False)
+    a = new_attempt(user, day.id, "daily", t, levels=day.levels)
+    db.execute(_GUEST_GAME, dict(
+        player=user.id, name=user.name, session=digest(token),
+        expires=t + timedelta(days=90), started=t, game=a.id, puzzle=a.puzzle,
+        day=a.date, score=a.score, run=a.run, reveal=uid(), clue=opening.id,
+    ))
+    a._opening = opening
+    set_session_cookie(res, token)
+    return user, a
+
+
 @router.post(
     "/daily", response_model=Completed | Active, response_model_exclude_none=True
 )
-def today(db=Depends(transaction), u=Depends(player)):
+def today(req: Request, res: Response, db=Depends(transaction)):
+    started = time.perf_counter()
     t = now()
     daily_maintenance(db, t)
-    game = response(db, daily(db, u, t), t)
+    if req.cookies.get("whenly"):
+        u = player(req, res, db)
+        attempt = daily(db, u, t)
+    else:
+        u, attempt = first_daily(db, res, t)
+    game = response(db, attempt, t)
     game.profile = identity(u)
+    res.headers["Server-Timing"] = f"daily;dur={(time.perf_counter()-started)*1000:.1f}"
     return game
 
 
