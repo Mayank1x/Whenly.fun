@@ -76,6 +76,7 @@ async function run(host) {
               : {
                   ...game,
                   score: 2900,
+                  memory: { year: 2003, text: "A memorable event." },
                   guesses: [{ year: 2003, hint: "Correct" }],
                   ladder: {
                     ...game.ladder,
@@ -141,13 +142,18 @@ async function run(host) {
       assert.deepEqual(signals, [true, false]);
       await page.locator(".entry input").fill("2003");
       await btn.click();
+      await page.getByText("A memorable event.").waitFor();
       await page.getByText("32m 21s", { exact: true }).waitFor();
       await page.getByText("Share result", { exact: true }).click();
       await page.locator("dialog .card-preview").waitFor();
       const text = new URL(
         await page.locator('dialog a[href*="wa.me"]').getAttribute("href"),
       ).searchParams.get("text");
-      assert.ok(!text.includes("2003") && text.includes("Hard  900"));
+      assert.ok(
+        !text.includes("A memorable event.") &&
+          !text.includes("2003") &&
+          text.includes("Hard  900"),
+      );
       assert.equal(challenges, 0);
       assert.equal(await page.locator("progress").getAttribute("max"), "7");
     }

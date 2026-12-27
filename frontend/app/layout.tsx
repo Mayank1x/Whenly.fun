@@ -29,15 +29,7 @@ if(d&&!d.result&&d.clues?.length){
         <Analytics />
         <footer>
           <span>Whenly</span>
-          {[
-            "How to play",
-            "Archive",
-            "History",
-            "About",
-            "Privacy",
-            "Terms",
-            "Contact",
-          ].map((x) => (
+          {["How to play", "About", "Privacy", "Terms", "Contact"].map((x) => (
             <a key={x} href={"/" + x.toLowerCase().replaceAll(" ", "-")}>
               {x}
             </a>

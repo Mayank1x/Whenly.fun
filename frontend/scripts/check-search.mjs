@@ -11,7 +11,16 @@ async function audit(host) {
       /<loc>(.*?)<\/loc>/g,
     ),
   ].map((m) => new URL(m[1]));
-  assert.equal(urls.length, 23);
+  assert.equal(urls.length, 17);
+  assert(!urls.some((u) => /^\/(archive|history)(\/|$)/.test(u.pathname)));
+  for (const path of [
+    "/archive",
+    "/history",
+    "/history/2008",
+    "/history/guides/voyager",
+  ]) {
+    assert.equal((await fetch(host + path)).status, 404, path);
+  }
   let images = new Set(),
     titles = new Set();
   for (let i = 0; i < urls.length; i += 5)
@@ -35,8 +44,8 @@ async function audit(host) {
       }),
     );
   console.log(titles.size, "titles", images.size, "previews");
-  assert.equal(titles.size, 23);
-  assert.equal(images.size, 14);
+  assert.equal(titles.size, 17);
+  assert.equal(images.size, 9);
   for (const p of [...images, "/favicon.png", "/apple-touch-icon.png"]) {
     const r = await get(p);
     let b = Buffer.from(await r.arrayBuffer());

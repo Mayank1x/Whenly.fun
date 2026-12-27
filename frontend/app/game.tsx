@@ -25,6 +25,7 @@ import {
 import { api, Modal, Rules } from "./ui";
 import { Ad } from "./optional";
 import dynamic from "next/dynamic";
+import YearFact from "./year-fact";
 import { useGameClock } from "./play-time";
 const Result = dynamic(() => import("./extras").then((m) => m.Result));
 const Practice = dynamic(() => import("./extras").then((m) => m.Practice));
@@ -50,6 +51,7 @@ const icons = [
 ];
 export type GameData = {
   timing?: boolean;
+  memory?: { year: number; text: string; recap?: boolean };
   id: string;
   mode: string;
   topic?: number;
@@ -83,7 +85,7 @@ export type GameData = {
   };
   opponent?: number;
 };
-export type Fact = { event: string; url: string; category?: string };
+
 export function Counter({ value }: { value: string }) {
   return (
     <div className="scene">
@@ -564,9 +566,9 @@ export default function Game({
             </strong>
             <p>
               You solved {levels[ladder.stage - 1]} in {g.guesses.length}{" "}
-              {g.guesses.length === 1 ? "guess" : "guesses"}. Your points carry
-              over.
+              {g.guesses.length === 1 ? "guess" : "guesses"}.
             </p>
+            <YearFact game={g} />
             <button
               className="primary"
               disabled={busy}

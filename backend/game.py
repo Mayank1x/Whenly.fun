@@ -43,6 +43,7 @@ class Active(BaseModel):
     ladder: dict | None = None
     profile: dict | None = None
     timing: bool = False
+    memory: dict | None = None
 
 
 class Completed(Active):
@@ -354,6 +355,38 @@ def visible(db, a):
     )
 
 
+def year_memory(db, year, shown):
+    """Choose one memorable event from the solved year, outside the revealed clues."""
+    from content import clue_priority, daily_quality, incident_text, prominence
+    from sqlalchemy import case
+
+    def key(text):
+        return " ".join(text.casefold().split()).rstrip(".")
+
+    seen = {key(c["text"]) for c in shown}
+    candidates = (
+        db.query(Fact)
+        .filter(Fact.year == year, Fact.verified, Fact.source.isnot(None),
+                Fact.difficulty <= 2, Fact.event.isnot(None))
+        .order_by(
+            case((Fact.id.like("Landmark-%"), 0),
+                 (Fact.id.like("Story-%") | Fact.id.like("Focus-%"), 1), else_=2),
+            Fact.difficulty, Fact.id,
+        )
+        .limit(32)
+    )
+    options = [
+        f for f in candidates
+        if daily_quality(f) is not None and clue_priority(f) < 3
+        and key(incident_text(f)) not in seen
+    ]
+    if not options:
+        # Only fall back to a verified clue from the round if its pool is exhausted.
+        return dict(year=year, text=shown[0]["text"], recap=True) if shown else None
+    best = min(options, key=lambda f: (clue_priority(f), prominence(f), f.difficulty))
+    return dict(year=year, text=incident_text(best))
+
+
 def response(db, a, t, opponent=None, state=None):
     opening = (
         getattr(a, "_opening", None)
@@ -406,6 +439,8 @@ def response(db, a, t, opponent=None, state=None):
         opponent=opponent,
         timing=a.duration is not None and not a.finished,
     )
+    if a.mode == "daily" and gs and gs[-1]["hint"] == "Correct":
+        obj["memory"] = year_memory(db, target, shown)
     if a.finished:
         from rankings import result
 

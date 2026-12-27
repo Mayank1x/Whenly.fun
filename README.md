@@ -47,7 +47,7 @@ Open [Whenly](http://localhost:3217) using localhost so the browser Origin match
 | API_ORIGIN | Private FastAPI origin at frontend build and runtime |
 | CONTACT_EMAIL | Optional public contact address |
 | NEXT_PUBLIC_GA_MEASUREMENT_ID | Optional Google Analytics stream override. Production uses the Whenly stream with storage denied. Turn off Enhanced Measurement in the web stream to avoid automatic interaction events. |
-| NEXT_PUBLIC_AD_URL | Optional HTTPS embed for a 300 × 250 placement below the game, results or archive summaries |
+| NEXT_PUBLIC_AD_URL | Optional HTTPS embed for a 300 × 250 placement below the game or results |
 | NEXT_PUBLIC_AD_BANNER_URL | Optional HTTPS embed for a 728 × 90 banner below gameplay on screens at least 780px wide |
 | NEXT_PUBLIC_AD_RAIL_URL | Optional HTTPS embed for a separate 160 × 600 right column on screens at least 1232px wide |
 | NEXT_PUBLIC_AD_PREVIEW | Set to 1 for a staging build with labelled dimensions only. Leave off in production |

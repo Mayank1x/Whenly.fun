@@ -1,5 +1,6 @@
 "use client";
 import { playTime } from "./play-time";
+import YearFact from "./year-fact";
 import type { GameData } from "./game";
 import { useEffect, useState } from "react";
 export function Clock({ seconds }: { seconds: number }) {
@@ -220,6 +221,7 @@ export function Result({
               : "Puzzle closed"}
         </div>
         <h2 className="heading">{r.title}</h2>
+        <YearFact game={g} />
         {g.mode === "daily" && (
           <a className="my-place" href="/leaderboard">
             <Trophy />{" "}

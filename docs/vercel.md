@@ -15,7 +15,7 @@ Leave automatic system environment variables enabled. The canonical domain defau
 
 ## Checks
 
-Open /api/v1/health and check for {"ok":true}. Try practice, reload, submit a guess, and open the archive. Check the daily puzzle on the primary domain. The first daily request with less than a week scheduled refills the queue under a database lock. No persistent worker or cron job is required. Continue to review new yearly content before importing it. In-memory request limits apply per instance.
+Open /api/v1/health and check for {"ok":true}. Try practice, reload, submit a guess, and verify the year fact after solving a daily round. Check the daily puzzle on the primary domain. The first daily request with less than a week scheduled refills the queue under a database lock. No persistent worker or cron job is required. Continue to review new yearly content before importing it. In-memory request limits apply per instance.
 
 ## Security checks before promotion
 

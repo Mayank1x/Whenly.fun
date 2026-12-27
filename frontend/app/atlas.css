@@ -146,7 +146,6 @@ button,
 .sections,
 .eyebrow,
 .actions,
-.archive-row,
 .range,
 .era-scale,
 .clue-count,
@@ -166,7 +165,6 @@ button,
   gap: 8px;
 }
 .row,
-.archive-row,
 .eras span {
   justify-content: space-between;
 }
@@ -592,7 +590,7 @@ main.play {
   text-underline-offset: 4px;
 }
 
-/* Editions, archive, account and player guide */
+/* Editions, account and player guide */
 .panel {
   max-width: 720px;
   margin-inline: auto;
@@ -612,46 +610,23 @@ article a:not(.primary) {
   color: var(--green);
   margin-bottom: 12px;
 }
-.editorial,
-.capsule {
+.editorial {
   max-width: 648px;
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
-.editorial .rule,
-.capsule h2 {
+.editorial .rule {
   margin: 20px 0 28px;
 }
-.editorial h2,
-.capsule h3 {
+.editorial h2 {
   margin-top: 24px;
 }
-.editorial h2,
-.capsule h2 {
+.editorial h2 {
   font-size: 28px;
 }
-.archive-row {
-  padding: 16px 0;
-  gap: 20px;
-}
-.archive-row .rule {
-  margin: 0;
-  height: 12px;
-}
-.panel .archive-row {
-  margin: 0;
-}
-.capsule p,
 details {
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
-}
-.capsule p {
-  margin: 0;
-}
-.capsule svg {
-  display: inline-block;
-  vertical-align: middle;
 }
 .rules {
   counter-reset: step;
@@ -2424,14 +2399,12 @@ footer a:focus-visible {
   gap: 18px;
   margin: 24px 0;
 }
-.inbox label,
-.archive-filter {
+.inbox label {
   display: grid;
   gap: 6px;
   font-weight: 600;
 }
-.inbox :is(input, textarea, select),
-.archive-filter input {
+.inbox :is(input, textarea, select) {
   display: block;
   font: 400 16px/1.45 var(--sans);
   width: 100%;
@@ -2460,26 +2433,6 @@ footer a:focus-visible {
 .inbox [role="alert"] {
   color: var(--rust);
 }
-.editorial .archive-entry {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  border-bottom: 1px solid var(--line);
-  padding: 14px 0;
-}
-.editorial .archive-entry time {
-  color: var(--ink);
-  text-decoration: none;
-}
-.archive-list {
-  margin-block: 16px;
-}
-.archive-more {
-  color: var(--green);
-  font-weight: 600;
-  min-height: 44px;
-}
 @media (max-width: 620px) {
   footer {
     display: grid;
@@ -2495,9 +2448,6 @@ footer a:focus-visible {
   }
   .editorial .heading {
     font-size: 30px;
-  }
-  .editorial .archive-entry {
-    font-size: 14px;
   }
 }
 
@@ -2565,17 +2515,7 @@ footer a:focus-visible {
   font-size: 20px;
   color: var(--ink);
 }
-.archive-entry span {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-@media (max-width: 480px) {
-  .archive-entry {
-    flex-direction: column;
-    align-items: start !important;
-  }
-}
+
 
 #opening-clue {
   height: auto;
@@ -2627,3 +2567,34 @@ footer a:focus-visible {
 .share-text {font-size:14px;margin:12px 0}
 .share-text summary {cursor:pointer;color:var(--green)}
 .share-text p {white-space:pre-wrap; overflow-wrap:anywhere;user-select:all}
+
+.year-fact {
+  margin: 18px auto 22px;
+  max-width: 440px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--ink);
+  text-align: left;
+}
+.year-fact > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 700;
+}
+.desk .year-fact p {
+  margin: 6px 0 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .year-fact { animation: fact-in 280ms ease-out; }
+  @keyframes fact-in {
+    from { opacity: 0; transform: translateY(6px) scale(.98); }
+    to { opacity: 1; transform: none; }
+  }
+}

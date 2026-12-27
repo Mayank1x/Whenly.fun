@@ -1,9 +1,9 @@
 import { subjects } from "../guides";
 import { notFound } from "next/navigation";
-import { ArchiveList, ContactForm } from "../support";
+import { ContactForm } from "../support";
 import Game from "../game";
 import { Board } from "../account";
-import { routes, archive } from "../site";
+import { routes } from "../site";
 import { Consent } from "../optional";
 type Props = { params: Promise<{ slug: string }> };
 const pages: Record<string, [string, string]> = {
@@ -22,10 +22,6 @@ const pages: Record<string, [string, string]> = {
   "how-to-play": [
     "How to Play Whenly",
     "Learn how to guess the year, use earlier and later hints, earn up to 3,000 points and keep your daily streak going.",
-  ],
-  archive: [
-    "Daily History Quiz Archive",
-    "Explore past Whenly puzzles by date and revisit the events behind each mystery year.",
   ],
   about: [
     "About Whenly",
@@ -77,7 +73,7 @@ export default async function Public({ params }: Props) {
       <>
         <Game practice categories />
         <section className="game-guide">
-          <h2>Category quizzes and sample questions</h2>
+          <h2>Choose a category</h2>
           <div className="subject-links">
             {subjects.map(([slug, name]) => (
               <a key={slug} href={"/categories/" + slug}>
@@ -95,7 +91,6 @@ export default async function Public({ params }: Props) {
         <Board />
       </main>
     );
-  const data = slug === "archive" ? await archive() : [];
   const email = process.env.CONTACT_EMAIL;
   return (
     <main>
@@ -110,7 +105,8 @@ export default async function Public({ params }: Props) {
           <>
             <p className="intro">
               Today’s game has three different years. Solve Easy, Medium and
-              Hard in order. Easy gives you the decade for free. Each round gives you five guesses and a free clue.
+              Hard in order. Easy gives you the decade for free. Each round
+              gives you five guesses and a free clue.
             </p>
             <h2>Play a round</h2>
             <p>
@@ -145,7 +141,11 @@ export default async function Public({ params }: Props) {
             <p>
               <a href="/">Daily</a> gives everyone the same puzzle at midnight
               UTC. Solve it on consecutive days to build a streak. Sign in to
-              join the <a href="/leaderboard">leaderboard</a>. Active play time breaks ties after misses and extra clues. The clock starts with your first guess or hint. It pauses while the tab is hidden or after 60 seconds without activity and resumes when you return or interact.
+              join the <a href="/leaderboard">leaderboard</a>. Active play time
+              breaks ties after misses and extra clues. The clock starts with
+              your first guess or hint. It pauses while the tab is hidden or
+              after 60 seconds without activity and resumes when you return or
+              interact.
             </p>
             <p>
               <a href="/practice">Practice</a> mixes eight subjects within your
@@ -153,26 +153,6 @@ export default async function Public({ params }: Props) {
               clues come from the subject you pick. Replay either mode without
               affecting your daily streak.
             </p>
-          </>
-        )}
-        {slug === "archive" && (
-          <>
-            <p className="intro">
-              Browse the last 365 completed daily puzzles. Each answer links to
-              events and sources from that year.
-            </p>
-            {data === null ? (
-              <p>
-                We couldn’t load past puzzles. <a href="/archive">Try again</a>
-              </p>
-            ) : data.length ? (
-              <ArchiveList rows={data} />
-            ) : (
-              <p>
-                The first answer appears after midnight UTC. Try a{" "}
-                <a href="/practice">practice round</a> while you wait.
-              </p>
-            )}
           </>
         )}
         {slug === "about" && (
@@ -191,8 +171,8 @@ export default async function Public({ params }: Props) {
             <p>
               Our collection spans eight subjects from 1900 onward. We compile
               events from published records and reference pages, then group them
-              by year. The <a href="/archive">archive</a> links to sources for
-              past years.
+              by year. Solve a daily round to discover another event from that
+              year.
             </p>
             <p>
               Dates can vary by country or event. A movie premiere and an awards

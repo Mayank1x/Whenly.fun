@@ -518,7 +518,7 @@ def completed(aid: str, db=Depends(transaction), u=Depends(player)):
     return response(db, a, now())
 
 
-from rankings import stats, leaderboard, capsule
+from rankings import stats, leaderboard
 from typing import Literal
 
 
@@ -747,39 +747,6 @@ def contact(body: Contact, db=Depends(transaction), u=Depends(player)):
     db.add(item)
     db.flush()
     return {"reference": item.id[:10]}
-
-
-@router.get("/archive")
-def archive(db=Depends(transaction)):
-    return [
-        dict(
-            date=str(d),
-            year=y if not levels else levels[0]["year"],
-            years=[x["year"] for x in levels] if levels else [y],
-        )
-        for d, y, levels in db.query(Daily.date, Puzzle.year, Daily.levels)
-        .join(Puzzle, Daily.id == Puzzle.id)
-        .filter(Daily.date < now().date())
-        .order_by(Daily.date.desc())
-        .limit(365)
-    ]
-
-
-@router.get("/history/{year}")
-def history(year: int, db=Depends(transaction)):
-    check(
-        db.query(Daily)
-        .join(Puzzle, Daily.id == Puzzle.id)
-        .filter(
-            Daily.date < now().date(),
-            ((Daily.levels == None) & (Puzzle.year == year))
-            | (Daily.levels[0]["year"].as_integer() == year)
-            | (Daily.levels[1]["year"].as_integer() == year)
-            | (Daily.levels[2]["year"].as_integer() == year),
-        )
-        .first()
-    )
-    return capsule(db, year)
 
 
 app.include_router(router)

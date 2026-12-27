@@ -1,10 +1,7 @@
 import { routes, base } from "./site";
-import { subjects, stories } from "./guides";
+import { subjects } from "./guides";
 export default function sitemap() {
-  return [
-    ...routes,
-    "history",
-    ...subjects.map(([slug]) => "categories/" + slug),
-    ...stories.map((s) => "history/guides/" + s.slug),
-  ].map((path) => ({ url: base + "/" + path }));
+  return [...routes, ...subjects.map(([slug]) => "categories/" + slug)].map(
+    (path) => ({ url: base + "/" + path }),
+  );
 }

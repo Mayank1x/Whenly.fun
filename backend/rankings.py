@@ -174,41 +174,6 @@ def leaderboard(db, u, t, period, search, page):
     )
 
 
-def caption(f):
-    name = f.subject
-    descriptions = {
-        "India": f"{name} took office as president of India.",
-        "UN": f"{name} joined the United Nations.",
-        "Song": f"“{name}” won the Eurovision Song Contest for {f.region}.",
-        "Pageant": f"{name} represented {f.region} and won Miss Universe.",
-        "Physics": f"The Nobel committee lists {name} among the laureates in Physics for this year.",
-        "Literature": f"{name} is listed as a Nobel laureate in Literature for this year.",
-        "Computing": f"The Association for Computing Machinery credits this year’s Turing Award to {name}, alone or with colleagues.",
-        "Economics": f"{name} was among the recipients of the prize in Economic Sciences in memory of Alfred Nobel.",
-        "Cinema": f"“{name}” is listed under this release year in the Best Picture awards. The Oscar ceremony followed later.",
-    }
-    return descriptions.get(f.id.split("-")[0], f.event)
-
-
-def capsule(db, year):
-    rows = (
-        db.query(Fact)
-        .filter_by(verified=True, year=year)
-        .order_by(Fact.difficulty, Fact.category, Fact.id)
-        .all()
-    )
-    rows.sort(
-        key=lambda f: (
-            f.difficulty,
-            not f.id.startswith(("Story-", "IndianFilm-", "milestone-")),
-            f.id.startswith("UN-"),
-        )
-    )
-    return [
-        dict(event=caption(f), url=f.source, category=NAMES[f.category]) for f in rows
-    ]
-
-
 def result(db, a, t, target):
     partial = set()
     daily_stats = stats(db, a.user, t, partial) if a.ranked_day else None

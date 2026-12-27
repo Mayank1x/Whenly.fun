@@ -248,7 +248,6 @@ try {
   await other.unroute("**/api/v1/board**");
   for (const path of [
     "how-to-play",
-    "archive",
     "about",
     "privacy",
     "terms",

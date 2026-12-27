@@ -85,7 +85,6 @@ def test_puzzles():
 
 def test_same_year_events_and_openers():
     from content import validate
-    from rankings import capsule
 
     with DB.begin() as db:
         facts = catalog(db)
@@ -109,8 +108,6 @@ def test_same_year_events_and_openers():
         assert generate(incomplete, 1980, "test", year_end, "daily") is None
         cs[0].predicate = "after10"
         assert validate(p, cs, facts, year_end)["errors"]
-        rows = capsule(db, 2008)
-        assert len(rows) > 12 and all(r["url"] and r["category"] for r in rows)
 
 
 def test_retry_persistence_and_confidentiality():
@@ -131,6 +128,7 @@ def test_retry_persistence_and_confidentiality():
     assert c.post(path + "/guess", json={"year": 1920}).status_code == 422
     assert c.post("daily").json()["low"] == 1933
     done = c.post(path + "/guess", json={"year": 1980}).json()
+    assert done["memory"]["year"] == 1980
     assert done["result"]["year"] == 1980 and done["score"] == 840
     assert c.post("daily").json()["result"]["title"] == "Time Traveller"
     stranger = client()
@@ -227,7 +225,8 @@ def test_csrf_and_validation():
         == 422
     )
     assert c.get("history/1980").status_code == 404
-    assert c.get("archive").status_code == 200
+    assert c.get("archive").status_code == 404
+    assert c.get("history/1981").status_code == 404
     assert c.get("health").json() == {"ok": True}
 
 
@@ -495,6 +494,7 @@ def test_ladder_gating_score_and_retries():
         c = client()
         g = c.post("daily").json()
         path = "games/" + g["id"]
+        assert "memory" not in g
         assert g["score"] == 0 and "year" not in g["ladder"]
         assert c.post(path + "/next", json={"stage": 1}).status_code == 409
         for i, l in enumerate(plan, 1):
@@ -503,6 +503,7 @@ def test_ladder_gating_score_and_retries():
             assert not l["facts"][0].startswith(("Screen-", "Charts-", "G20-", "Flight-", "Match-"))
             r = c.post(path + "/guess", json={"stage": i, "year": 1900})
             assert r.status_code == 200, r.text
+            assert "memory" not in r.json()
             assert r.json()["guesses"][0]["hint"] == "Later"
             g = c.post(
                 path + "/clue", json={"stage": i, "category": l["categories"][1]}
@@ -511,6 +512,8 @@ def test_ladder_gating_score_and_retries():
             for _ in range(2):
                 g = c.post(path + "/guess", json={"stage": i, "year": l["year"]}).json()
                 assert g["score"] == 840 * i
+                assert g["memory"]["year"] == l["year"]
+                assert g["memory"]["text"] not in [c["text"] for c in g["clues"]]
             assert c.post("daily").json()["score"] == g["score"]
             if i < 3:
                 assert "result" not in g
@@ -527,6 +530,7 @@ def test_ladder_gating_score_and_retries():
         other.post(path + "/next", json={})
         for y in range(1900, 1905):
             end = other.post(path + "/guess", json={"stage": 2, "year": y}).json()
+        assert "memory" not in end
         assert end["score"] == 1000 and end["result"]["streak"] == 0
     finally:
         with DB.begin() as db:
@@ -733,3 +737,13 @@ def test_first_hint_and_idle_expiration():
         db.refresh(a)
         assert a.duration == 60000
         db.rollback()
+
+
+def test_daily_memory_coverage():
+    with DB.begin() as db:
+        for year in range(1975, min(now().year, 2026) + 1):
+            first = year_memory(db, year, [])
+            assert first and first["year"] == year, year
+            other = year_memory(db, year, [first])
+            assert other and other["text"] != first["text"], year
+            assert not other.get("recap")
