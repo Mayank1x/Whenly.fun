@@ -40,11 +40,12 @@ if(d&&!d.result&&d.clues?.length){
   );
 }
 import { base } from "./site";
-const title = "Whenly – Daily Guess the Year Game",
+const title = "Whenly – Guess the Year Game | Daily History Quiz",
   description =
-    "Play Whenly, a free daily history quiz. Guess three mystery years from clues about world events, music, movies and sports, or practice by category.";
+    "Guess the year from real events in Whenly’s free daily game. Solve three rounds with five guesses each, or play unlimited quizzes by category.";
 export const metadata = {
   metadataBase: new URL(base),
+  applicationName: "Whenly",
   title,
   description,
   icons: {

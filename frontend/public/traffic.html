@@ -9,6 +9,31 @@
       (() => {
         const id = location.hash.slice(1);
         if (parent === window || !/^G-[A-Z0-9]+$/.test(id)) return;
+        // Only public page groups are eligible. Never copy query strings,
+        // fragments, individual category selections or challenge tokens.
+        const pages = {
+          "/": "Daily game",
+          "/practice": "Practice",
+          "/categories": "Categories",
+          "/leaderboard": "Leaderboard",
+          "/how-to-play": "How to play",
+          "/about": "About",
+          "/privacy": "Privacy",
+          "/terms": "Terms",
+          "/contact": "Contact",
+        };
+        const path = parent.location.pathname;
+        const page = path.startsWith("/categories/") ? "/categories" : path;
+        if (!Object.hasOwn(pages, page)) return;
+        const fields = {
+          page_location: location.origin + page,
+          page_title: "Whenly · " + pages[page],
+          page_referrer: "",
+        };
+        // Cookieless tags can read the frame URL directly. Set only this
+        // isolated frame's address before loading Google, never the parent URL.
+        history.replaceState(null, "", page);
+        document.title = fields.page_title;
         window.dataLayer = [];
         window.gtag = function () {
           window.dataLayer.push(arguments);
@@ -22,12 +47,15 @@
         gtag("set", "ads_data_redaction", true);
         gtag("js", new Date());
         gtag("config", id, {
-          page_location: location.origin + "/traffic.html",
-          page_title: "Whenly",
-          page_referrer: "",
+          ...fields,
           allow_google_signals: false,
           allow_ad_personalization_signals: false,
         });
+        window.recordFocus = (seconds) => {
+          if (Number.isInteger(seconds) && seconds > 0 && seconds <= 60) {
+            gtag("event", "focused_time", { ...fields, value: seconds });
+          }
+        };
         const script = document.createElement("script");
         script.async = true;
         script.referrerPolicy = "no-referrer";

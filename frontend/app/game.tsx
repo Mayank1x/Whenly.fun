@@ -401,7 +401,11 @@ export default function Game({
         <div className="desk loading-round">
           {warning || (
             <>
-              <h1>Guess the year</h1>
+              <h1>
+                {practice || token
+                  ? "Guess the year"
+                  : "Whenly – Guess the Year"}
+              </h1>
               <div
                 className="skeleton"
                 id={!practice && !token ? "opening-clue" : undefined}

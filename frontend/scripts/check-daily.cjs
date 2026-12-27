@@ -159,6 +159,38 @@ async function run(host) {
     }
     assert.equal(n, 4);
     assert.equal(daily, 2);
+    if (process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID) {
+      await page.goto(host + "/categories/sports?private=123#secret");
+      const tracker = page.frameLocator("#traffic-frame");
+      await tracker.locator("body").waitFor({ state: "attached" });
+      const read = () =>
+        tracker.locator("body").evaluate(() => ({
+          url: location.href,
+          commands: window.dataLayer.map((x) => Array.from(x)),
+        }));
+      const initial = await read();
+      assert.equal(initial.url, host + "/categories");
+      const config = initial.commands.filter(([name]) => name === "config");
+      assert.equal(config.length, 1);
+      assert.equal(config[0][2].page_location, host + "/categories");
+      assert.equal(
+        initial.commands.filter(([, kind]) => kind === "page_view").length,
+        0,
+      );
+      assert.ok(!JSON.stringify(initial).includes("sports"));
+      await page.waitForTimeout(1300);
+      await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+      const focus = (await read()).commands.filter(
+        ([, kind]) => kind === "focused_time",
+      );
+      assert.ok(focus.at(-1)?.[2].value >= 1);
+      await page.evaluate(() =>
+        localStorage.setItem("whenly-ga-consent", "no"),
+      );
+      await page.goto(host + "/how-to-play");
+      await page.waitForTimeout(500);
+      assert.equal(await page.locator("#traffic-frame").count(), 0);
+    }
     assert.deepEqual(errors, []);
   } finally {
     await b.close();

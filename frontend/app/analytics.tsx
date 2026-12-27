@@ -28,7 +28,6 @@ function startGoogle(production: boolean) {
     document.getElementById("traffic-frame")
   )
     return;
-  // Google's automatic page view can ignore page_location overrides.
   // Isolate the tag from the game DOM, title, address and link interactions.
   const frame = document.createElement("iframe");
   frame.hidden = true;
@@ -37,6 +36,7 @@ function startGoogle(production: boolean) {
   frame.referrerPolicy = "no-referrer";
   frame.src = "/traffic.html#" + id;
   document.body.appendChild(frame);
+  return frame;
 }
 
 function count(
@@ -54,24 +54,33 @@ function count(
 let counted = false;
 export function Analytics() {
   useEffect(() => {
-    if (skipMeasurement()) return;
-    const production = location.hostname === "www.whenly.fun";
-    startGoogle(production);
-    if (!production) return;
-    if (!counted) {
+    if (window.top !== window || skipMeasurement()) return;
+    const production = ["whenly.fun", "www.whenly.fun"].includes(
+      location.hostname,
+    );
+    const frame = startGoogle(production);
+    if (!frame && !production) return;
+    if (production && !counted) {
       counted = true;
       count({ event: "page_view" });
     }
     // Record only seconds in a visible, focused tab. No persistent session key.
     let since: number | undefined;
     let timer: number | undefined;
+    let remainder = 0;
     function flush() {
       if (since === undefined) return;
       const now = performance.now();
-      const seconds = Math.min(60, Math.floor((now - since) / 1000));
+      const elapsed = now - since + remainder;
+      const seconds = Math.min(60, Math.floor(elapsed / 1000));
+      remainder = elapsed % 1000;
       since = now;
-      if (seconds > 0 && !skipMeasurement())
-        count({ event: "visible_time", seconds });
+      if (seconds > 0 && !skipMeasurement()) {
+        if (production) count({ event: "visible_time", seconds });
+        const tracker = frame?.contentWindow as
+          (Window & { recordFocus?: (s: number) => void }) | null;
+        tracker?.recordFocus?.(seconds);
+      }
     }
     function stop() {
       window.clearInterval(timer);
@@ -82,7 +91,7 @@ export function Analytics() {
       if (document.hidden || !document.hasFocus()) return stop();
       if (since !== undefined) return;
       since = performance.now();
-      timer = window.setInterval(flush, 60000);
+      timer = window.setInterval(flush, 30000);
     }
     sync();
     document.addEventListener("visibilitychange", sync);
@@ -92,6 +101,7 @@ export function Analytics() {
     window.addEventListener("focus", sync);
     return () => {
       window.clearInterval(timer);
+      frame?.remove();
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("pagehide", stop);
       window.removeEventListener("pageshow", sync);

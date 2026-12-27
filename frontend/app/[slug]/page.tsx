@@ -8,11 +8,11 @@ import { Consent } from "../optional";
 type Props = { params: Promise<{ slug: string }> };
 const pages: Record<string, [string, string]> = {
   practice: [
-    "Guess the Year Practice",
+    "Guess the Year Game – Unlimited Practice",
     "Choose a year range and play unlimited history trivia rounds with mixed clues. Practice without affecting your daily streak.",
   ],
   categories: [
-    "History Quiz by Category",
+    "Guess the Year Quizzes by Category",
     "Guess the year using three clues from one subject. Choose sports, movies, music, science, technology, pop culture, the economy or world events.",
   ],
   leaderboard: [
@@ -237,11 +237,13 @@ export default async function Public({ params }: Props) {
             </p>
             <p>
               We use Google Analytics in cookieless mode for traffic and
-              engagement. Google receives requests that can include device and
-              connection information. Whenly sends no custom events for guesses,
-              category choices, scores or shares. We skip these analytics for
-              prior opt-outs and browsers indicating Do Not Track or Global
-              Privacy Control.
+              engagement. We send the page group and seconds spent in a focused
+              tab. All category quizzes share one page group. Private challenge
+              pages skip Google Analytics. Google receives requests that can
+              include device and connection information. Whenly sends no custom
+              events for guesses, category choices, scores or shares. We skip
+              these analytics for prior opt-outs and browsers indicating Do Not
+              Track or Global Privacy Control.
             </p>
             <h2>Messages and privacy requests</h2>
             <p>

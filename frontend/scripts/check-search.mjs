@@ -29,6 +29,23 @@ async function audit(host) {
         const html = await (await get(url.pathname)).text();
         const title = html.match(/<title>(.*?)<\/title>/)?.[1];
         assert.ok(title?.includes("Whenly"));
+        if (url.pathname === "/") {
+          assert.match(title, /Whenly.*Guess the Year Game/i);
+          for (const category of urls.filter((u) =>
+            u.pathname.startsWith("/categories/"),
+          ))
+            assert(html.includes('href="' + category.pathname + '"'));
+          const schema = JSON.parse(
+            html.match(
+              /<script type="application\/ld\+json">([^<]*)<\/script>/,
+            )[1],
+          );
+          assert(
+            schema["@graph"].some(
+              (x) => x["@type"] === "VideoGame" && x.name === "Whenly",
+            ),
+          );
+        }
         titles.add(title);
         assert.equal(
           new URL(html.match(/rel="canonical" href="([^"]+)/)[1]).href,

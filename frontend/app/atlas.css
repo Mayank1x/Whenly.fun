@@ -21,6 +21,7 @@
   font-size: 19px;
   font-weight: 700;
 }
+.game-guide h2:not(:first-child) { margin-top: 24px; }
 .game-guide p {
   margin-top: 8px;
 }
