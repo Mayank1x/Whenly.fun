@@ -129,18 +129,19 @@ def start(db, u, p, mode, t, key=None, levels=None):
 
 
 def daily(db, u, t):
-    d = (
-        db.query(Daily)
+    row = (
+        db.query(Daily, Attempt)
         .join(Puzzle, Daily.id == Puzzle.id)
+        .outerjoin(Attempt, (Attempt.user == u.id) & (Attempt.ranked_day == Daily.date))
         .filter(Daily.date == t.date(), Puzzle.verified)
         .first()
     )
     check(
-        d,
+        row,
         "No validated puzzle is scheduled. Please check back soon.",
         503,
     )
-    a = db.query(Attempt).filter_by(user=u.id, ranked_day=d.date).first()
+    d, a = row
     if not a:
         return start(db, u, d.id, "daily", t, levels=d.levels)
     if d.levels and not a.finished and not a.run:
@@ -210,10 +211,12 @@ def reveal(db, a, k, step=0):
         check(step == a.extras + 1, "Open the next clue first.", 409)
         # A pack consists of three immutable mixed editions of the same year.
         # Take just one matching event from each, even on friend challenges.
-        pack = db.get(Puzzle, a.puzzle)
+        from sqlalchemy.orm import aliased
+        pack = aliased(Puzzle)
         other = (
             db.query(Clue)
-            .join(Puzzle)
+            .join(Puzzle, Puzzle.id == Clue.puzzle)
+            .join(pack, pack.id == a.puzzle)
             .filter(
                 Puzzle.pool == pack.pool,
                 Puzzle.verified,
@@ -228,9 +231,14 @@ def reveal(db, a, k, step=0):
         check(len(other) == 2, "Clue unavailable.", 409)
         c = other[step - 1]
     else:
-        c = db.query(Clue).filter_by(puzzle=a.puzzle, category=k).one()
-    if db.query(Reveal).filter_by(attempt=a.id, clue=c.id).first():
-        return
+        c, seen = (
+            db.query(Clue, Reveal.id)
+            .outerjoin(Reveal, (Reveal.attempt == a.id) & (Reveal.clue == Clue.id))
+            .filter(Clue.puzzle == a.puzzle, Clue.category == k)
+            .one()
+        )
+        if seen is not None:
+            return
     check(not a.finished, "This game has ended.", 409)
     a.last_action = now()
     a.extras += 1
@@ -240,17 +248,26 @@ def reveal(db, a, k, step=0):
 
 
 def bounds(db, a):
-    rows = (
-        db.query(Puzzle.year, Guess.year)
+    # One round trip for both histories, with no guesses x clues cross product.
+    from sqlalchemy import null, select, union_all
+    answers = (
+        select(Puzzle.year, Guess.year, Guess.pos, null(), null())
         .outerjoin(Guess, (Guess.attempt == a.id) & (Guess.stage == stage(a)))
-        .filter(Puzzle.id == a.puzzle)
-        .order_by(Guess.pos)
-        .all()
+        .where(Puzzle.id == a.puzzle)
     )
-    target = rows[0][0]
+    clues = (
+        select(null(), null(), Reveal.pos, Clue.category, Clue.body)
+        .join(Clue, Clue.id == Reveal.clue)
+        .where(Reveal.attempt == a.id)
+    )
+    if a.run:
+        clues = clues.where(Clue.puzzle == a.puzzle)
+    rows = sorted(db.execute(union_all(answers, clues)), key=lambda r: r[2] or 0)
+    target = next(row[0] for row in rows if row[0] is not None)
+    shown = [dict(category=r[3], text=r[4]) for r in rows if r[3] is not None]
     low, high = (2000 if a.mode.endswith(":recent") else 1900), a.date.year
     guesses = []
-    for _, year in rows:
+    for _, year, *_ in rows:
         if year is None:
             continue
         if year < target:
@@ -267,13 +284,13 @@ def bounds(db, a):
                 ),
             )
         )
-    return target, low, high, guesses
+    return target, low, high, guesses, shown
 
 
 def guess(db, a, y, t):
-    target, lo, hi, guesses = bounds(db, a)
+    target, lo, hi, guesses, shown = bounds(db, a)
     if any(g["year"] == y for g in guesses):
-        return target, lo, hi, guesses
+        return target, lo, hi, guesses, shown
     check(not a.finished, "This game has ended.", 409)
     check(lo <= y <= hi, f"Choose a year from {lo} to {hi}.", 422)
     check(not a.run or len(a.run["cleared"]) < stage(a), "Round complete.", 409)
@@ -303,7 +320,7 @@ def guess(db, a, y, t):
         a.finished = True
         a.duration = max(0, int((t - a.started).total_seconds() * 1000))
 
-    return target, lo, hi, guesses
+    return target, lo, hi, guesses, shown
 
 
 def visible(db, a):
@@ -327,6 +344,7 @@ def response(db, a, t, opponent=None, state=None):
         else None
     )
     if opening:
+        shown = [dict(category=opening.category, text=opening.body)]
         del a._opening
         target, lo, hi, gs = (
             None,
@@ -335,7 +353,7 @@ def response(db, a, t, opponent=None, state=None):
             [],
         )
     else:
-        target, lo, hi, gs = state or bounds(db, a)
+        target, lo, hi, gs, shown = state or bounds(db, a)
     category = topic(a)
     ladder = None
     if a.run:
@@ -347,6 +365,8 @@ def response(db, a, t, opponent=None, state=None):
             guesses=a.misses + len(a.run["cleared"]),
             clues=a.extras + stage(a),
         )
+        if stage(a) == 1 and not a.finished:
+            ladder["decade"] = (a.run["levels"][0]["year"] // 10) * 10
     obj = dict(
         id=a.id,
         mode="category" if category is not None else a.mode,
@@ -361,10 +381,7 @@ def response(db, a, t, opponent=None, state=None):
         score=a.score,
         guesses=gs,
         remaining=max(1, int((day_end(t.date()) - t).total_seconds()) + 1),
-        clues=[
-            dict(category=c.category, text=c.body)
-            for c in ([opening] if opening else visible(db, a))
-        ],
+        clues=shown,
         opponent=opponent,
     )
     if a.finished:

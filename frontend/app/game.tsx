@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import {
+  LoaderCircle,
   Volume2,
   VolumeX,
   Globe2,
@@ -51,6 +52,7 @@ export type GameData = {
   recent?: boolean;
   ladder?: {
     stage: number;
+    decade?: number;
     cleared: number[];
     categories: number[];
     available: number;
@@ -488,7 +490,9 @@ export default function Game({
                 : g.score
                   ? "You got it!"
                   : "The year was"
-              : "Guess the year"}
+              : ladder?.decade
+                ? "Guess the year · " + ladder.decade + "s"
+                : "Guess the year"}
         </h2>
         <div className="meta">
           <div className="points">
@@ -657,6 +661,7 @@ export default function Game({
                   <input
                     ref={input}
                     aria-label="Guess the year"
+                    readOnly={busy}
                     placeholder="Enter a year"
                     value={year}
                     onChange={(e) => {
@@ -668,11 +673,19 @@ export default function Game({
                     autoComplete="off"
                   />
                 </label>
-                <button className="primary" disabled={busy}>
+                <button
+                  className="primary"
+                  disabled={busy}
+                  aria-busy={pending === "guess"}
+                >
                   <span>
                     Guess<span className="long-label"> year</span>
                   </span>{" "}
-                  <ArrowRight />
+                  {pending === "guess" ? (
+                    <LoaderCircle aria-hidden="true" className="checking" />
+                  ) : (
+                    <ArrowRight />
+                  )}
                 </button>
               </form>
               {warning}

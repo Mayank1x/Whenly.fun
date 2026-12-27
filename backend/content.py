@@ -630,6 +630,33 @@ def prominence(f):
     return 1
 
 
+def clue_priority(f):
+    """Prefer a recognizable event, not a weekly ranking or a cast listing."""
+    if f.id.startswith(("Charts-", "Screen-", "G20-", "Match-", "Flight-")):
+        return 4
+    if f.category == 4 and f.id.startswith(("Extra-", "Library-")):
+        return 3
+    if re.search(
+        r"\b(?:Olympics|World Cup|iPhone|iPod|PlayStation|Xbox|Nintendo|"
+        r"Google|Facebook|YouTube|Twitter|Microsoft|Wikipedia|NASA|"
+        r"Obama|Mandela|Berlin Wall|Soviet Union|COVID|Euro|Mars|"
+        r"Harry Potter|Star Wars|Titanic|Avengers|Toy Story|Jurassic Park)\b",
+        incident_text(f), re.I,
+    ):
+        return 0
+    return 1 if prominence(f) == 0 or f.difficulty == 1 else 2
+
+
+def opening_candidate(stage, rating, fact):
+    if clue_priority(fact) >= 3:
+        return False
+    if stage == 0:
+        return rating == 0 or (rating == 1 and clue_priority(fact) == 0)
+    if stage == 2:
+        return rating == 2 or fact.year < 2000
+    return rating == stage
+
+
 def schedule_levels(db, facts, today, days=35):
     from collections import defaultdict
 
@@ -648,13 +675,14 @@ def schedule_levels(db, facts, today, days=35):
         if f.category == 3 and len(years_by_text[f.subject.casefold()]) > 1:
             continue
         rating = daily_quality(f)
-        if rating is not None:
+        if rating is not None and not f.id.startswith(("Screen-", "G20-", "Flight-", "Match-")):
             groups[f.year][f.category].append((rating, f))
     # Openers have their own history. A popular hint should not be
     # disqualified as a future opener just because it was available to reveal.
     recent = []
     used = {}
     opened = {}
+    recent_topics = [[], [], []]
     for d in (
         db.query(Daily)
         .filter(
@@ -664,7 +692,8 @@ def schedule_levels(db, facts, today, days=35):
         .order_by(Daily.date)
     ):
         if d.levels:
-            for level in d.levels:
+            for slot, level in enumerate(d.levels):
+                recent_topics[slot].append(level['categories'][0])
                 recent.append(level["year"])
                 opened[level["facts"][0]] = d.date.toordinal()
                 for fid in level["facts"]:
@@ -681,7 +710,7 @@ def schedule_levels(db, facts, today, days=35):
                 if y >= floor
                 and len(topics) >= 4
                 and y not in [x["year"] for x in levels]
-                and any(r == stage for choices in topics.values() for r, f in choices)
+                and any(opening_candidate(stage, r, f) for choices in topics.values() for r, f in choices)
             ]
             if not eligible:
                 raise ValueError(
@@ -700,6 +729,8 @@ def schedule_levels(db, facts, today, days=35):
                 return (
                     opened.get(f.id, 0),
                     int(today_number - used.get(f.id, 0) <= 7),
+                    recent_topics[stage][-4:].count(f.category),
+                    clue_priority(f),
                     prominence(f),
                     rng.random(),
                 )
@@ -713,7 +744,7 @@ def schedule_levels(db, facts, today, days=35):
                         f
                         for choices in groups[y].values()
                         for r, f in choices
-                        if r == stage
+                        if opening_candidate(stage, r, f)
                     ),
                     key=opener_order,
                 )
@@ -722,6 +753,7 @@ def schedule_levels(db, facts, today, days=35):
             y = anchor.year
             opened[anchor.id] = today_number
             recent.append(y)
+            recent_topics[stage].append(anchor.category)
             chosen = [anchor]
             for category, choices in groups[y].items():
                 if category != anchor.category:
@@ -730,6 +762,7 @@ def schedule_levels(db, facts, today, days=35):
                             choices,
                             key=lambda pair: (
                                 int(today_number - used.get(pair[1].id, 0) <= 14),
+                                clue_priority(pair[1]),
                                 pair[0],
                                 prominence(pair[1]),
                                 used.get(pair[1].id, 0),
@@ -737,6 +770,9 @@ def schedule_levels(db, facts, today, days=35):
                             ),
                         )[1]
                     )
+            # Keep four or more topics. Only use chart trivia to fill a gap.
+            chosen[1:] = sorted(chosen[1:], key=clue_priority)
+            chosen = chosen[:4] + [f for f in chosen[4:] if clue_priority(f) < 3]
             p = Puzzle(id=uid(), year=y, pool="level", verified=True)
             cs = [
                 Clue(

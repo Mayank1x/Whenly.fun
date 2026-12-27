@@ -2602,3 +2602,13 @@ footer a:focus-visible {
 .game-guide summary,.editorial details.guide summary {cursor:pointer;font-weight:600}
 .subject-links {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-top:12px}
 .topic-list button:only-child{grid-column:1/-1}
+
+.guess button.primary:disabled {
+  opacity: 1;
+  cursor: progress;
+  -webkit-text-fill-color: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guess .checking { animation: checking 750ms linear infinite; }
+  @keyframes checking { to { transform: rotate(360deg); } }
+}

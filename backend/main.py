@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import RedirectResponse, JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
 from authlib.integrations.starlette_client import OAuth
-from sqlalchemy import func
+from sqlalchemy import func, event
 from sqlalchemy.exc import SQLAlchemyError
 from game import *
 from content import schedule, practice_editions
@@ -359,14 +359,31 @@ def health(db=Depends(transaction)):
     return {"ok": bool(db.scalar(text("select 1")))}
 
 
+_maintenance = None
+
+
+def daily_maintenance(db, t):
+    # Only cache a successful maintenance check, never a player's game.
+    global _maintenance
+    stamp = time.monotonic()
+    if _maintenance and _maintenance[0] == t.date() and stamp - _maintenance[1] < 300:
+        return
+    expire(db, t)
+    if SERVERLESS:
+        ensure_schedule(db, t.date())
+
+    @event.listens_for(db, "after_commit", once=True)
+    def checked(session):
+        global _maintenance
+        _maintenance = t.date(), stamp
+
+
 @router.post(
     "/daily", response_model=Completed | Active, response_model_exclude_none=True
 )
 def today(db=Depends(transaction), u=Depends(player)):
     t = now()
-    expire(db, t)
-    if SERVERLESS:
-        ensure_schedule(db, t.date())
+    daily_maintenance(db, t)
     game = response(db, daily(db, u, t), t)
     game.profile = identity(u)
     return game

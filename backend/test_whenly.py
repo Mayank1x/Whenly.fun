@@ -499,6 +499,8 @@ def test_ladder_gating_score_and_retries():
         assert c.post(path + "/next", json={"stage": 1}).status_code == 409
         for i, l in enumerate(plan, 1):
             assert g["ladder"]["stage"] == i and len(g["clues"]) == 1
+            assert g["ladder"].get("decade") == (l["year"] // 10 * 10 if i == 1 else None)
+            assert not l["facts"][0].startswith(("Screen-", "Charts-", "G20-", "Flight-", "Match-"))
             r = c.post(path + "/guess", json={"stage": i, "year": 1900})
             assert r.status_code == 200, r.text
             assert r.json()["guesses"][0]["hint"] == "Later"
@@ -637,3 +639,20 @@ def test_google_session_lifecycle(monkeypatch):
     with DB.begin() as db:
         assert db.get(Session, main.digest(guest)) is None
         assert db.get(Session, main.digest(signed)) is None
+
+
+def test_daily_maintenance_cache(monkeypatch):
+    import main
+    calls = []
+    monkeypatch.setattr(main, "_maintenance", None)
+    monkeypatch.setattr(main, "SERVERLESS", True)
+    monkeypatch.setattr(main, "expire", lambda db, t: calls.append(t.date()))
+    monkeypatch.setattr(main, "ensure_schedule", lambda db, day: None)
+    t = now()
+    with DB() as db:
+        main.daily_maintenance(db, t)
+        db.rollback()
+    for stamp in (t, t, t + timedelta(days=1)):
+        with DB.begin() as db:
+            main.daily_maintenance(db, stamp)
+    assert calls == [t.date(), t.date(), t.date() + timedelta(days=1)]
