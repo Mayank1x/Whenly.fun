@@ -1,0 +1,231 @@
+.wrap,
+.gate {
+  width: min(1020px, calc(100% - 32px));
+  margin: 36px auto 72px;
+  line-height: 1.5;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.gate {
+  max-width: 400px;
+  text-align: center;
+  margin: 15vh auto;
+}
+.gate svg,
+.gate button {
+  margin: 20px auto;
+}
+.wrap h1,
+.gate h1 {
+  font-size: clamp(26px, 4vw, 36px);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+.wrap small,
+.wrap p,
+.gate p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.wrap small {
+  font-size: 13px;
+}
+.wrap > p {
+  margin-top: 14px;
+}
+.head,
+.controls,
+.labels,
+.controls div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.head {
+  margin-bottom: 22px;
+}
+.head small {
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+}
+.head button {
+  display: flex;
+  gap: 6px;
+  font-size: 14px;
+  padding: 8px 12px;
+  align-items: center;
+}
+.kpis,
+.split {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 14px;
+}
+.split {
+  grid-template-columns: 1fr 1fr;
+}
+.tile {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px;
+  min-width: 0;
+}
+.tile h2,
+.tile span {
+  font-size: 15px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tile svg {
+  color: var(--accent);
+}
+.tile b {
+  display: block;
+  font-size: clamp(23px, 3vw, 32px);
+  margin: 9px 0 2px;
+  font-weight: 720;
+  letter-spacing: -0.04em;
+}
+.tile progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+  height: 16px;
+  margin: 30px auto 12px;
+}
+.live,
+.plot {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  height: 50px;
+  margin: 18px 0 8px;
+}
+.live i,
+.plot i {
+  flex: 1;
+  background: var(--accent);
+  border-radius: 4px 4px 1px 1px;
+}
+.live i {
+  background: #14ad89;
+}
+.controls {
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.controls select {
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 17px;
+  padding: 8px 4px;
+  background: var(--card);
+}
+.controls button {
+  padding: 6px 10px;
+  font-size: 14px;
+  border-radius: 9px;
+  color: var(--muted);
+}
+.controls button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--accent);
+}
+.plot {
+  height: 180px;
+  background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 25%);
+  border-bottom: 1px solid var(--line);
+  gap: 0;
+}
+.plot button {
+  height: 100%;
+  padding: 0 1%;
+  flex: 1;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  min-width: 0;
+  border: 0;
+  background: none;
+  min-height: 0;
+}
+.plot button i {
+  max-width: 52px;
+  background: color-mix(in srgb, var(--accent) 45%, var(--bg));
+  pointer-events: none;
+}
+.plot button[aria-pressed="true"] i {
+  background: var(--accent);
+}
+.tile details {
+  border: 0;
+  padding: 0;
+  margin-top: 18px;
+}
+.tile summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+}
+.table {
+  overflow: auto;
+}
+.table table {
+  width: 100%;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 14px;
+}
+.table :is(td, th) {
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.table :is(td, th):first-child {
+  text-align: left;
+}
+@media (max-width: 760px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .split {
+    grid-template-columns: 1fr;
+  }
+  .kpis,
+  .split {
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .tile {
+    padding: 14px;
+  }
+  .kpis span {
+    font-size: 13px;
+  }
+  .wrap small {
+    font-size: 12px;
+  }
+  .head button {
+    font-size: 12px;
+  }
+  .plot button {
+    padding: 0 0.35%;
+  }
+}
+@media (max-width: 380px) {
+  .kpis svg {
+    display: none;
+  }
+  .tile {
+    padding: 11px;
+  }
+  .wrap h1 {
+    font-size: 23px;
+  }
+}

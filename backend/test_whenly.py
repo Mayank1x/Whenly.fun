@@ -747,3 +747,63 @@ def test_daily_memory_coverage():
             other = year_memory(db, year, [first])
             assert other and other["text"] != first["text"], year
             assert not other.get("recap")
+
+
+def test_owner_overview():
+    from insights import overview, players
+    from datetime import datetime, timezone
+
+    stamp = datetime(2020, 1, 2, 0, 2, tzinfo=timezone.utc)
+    today = stamp.date()
+    prior = today - timedelta(days=1)
+    with DB() as db:
+        p = db.query(Puzzle).first().id
+        a, b = User(name=uid()[:16]), User(name=uid()[:16])
+        db.add_all([a, b])
+        db.flush()
+        def game(u, day, **kw):
+            db.add(Attempt(user=u.id, date=day, puzzle=p, mode="daily", **kw))
+        game(a, prior, misses=1)
+        game(a, today, finished=True, run={"cleared":[900,930,1000]})
+        game(b, today, finished=True, score=0, run={"cleared":[]})
+        db.add(Attempt(user=a.id, date=today, puzzle=p, mode="practice", extras=1))
+        for day, key, n in [(today,"page_view",3), (prior,"focus:2359",120),
+                            (today,"focus:0001",30), (today,"focus:0002",14)]:
+            db.add(Metric(day=day,event=key,count=n))
+        db.flush()
+        snapshot = overview(db, stamp, players(db, today))
+        assert len(snapshot["days"]) == len(snapshot["minutes"]) == 30
+        assert snapshot["days"][-1] == dict(day=str(today),views=3,seconds=44,
+                                            players=1,returning=1,starters=1,solved=1)
+        assert sum(m["seconds"] for m in snapshot["minutes"][-5:]) == 150
+        assert a.id not in str(snapshot)
+        db.rollback()
+
+
+def test_dashboard_access(monkeypatch):
+    import insights
+    import main
+    import hashlib
+
+    c = client()
+    assert c.get("insights").status_code == 401
+    c.post("profile")
+    assert c.get("insights").status_code == 401
+    with DB.begin() as db:
+        u = db.get(User, db.get(Session, main.digest(c.cookies["whenly"])).user)
+        u.verified, u.sub = True, uid()
+        key = hashlib.sha256(f"whenly-owner:{u.id}:{u.sub}".encode()).hexdigest()
+    monkeypatch.setattr(insights, "OWNER", key)
+    monkeypatch.setattr(insights, "_cache", None)
+    r = c.get("insights")
+    assert r.status_code == 200 and len(r.json()["days"]) == 30
+    assert "no-store" in r.headers["cache-control"]
+    assert u.sub not in r.text and u.id not in r.text
+    with DB.begin() as db:
+        db.get(User,u.id).name = uid()[:16]
+    assert c.get("insights").status_code == 200
+    with DB.begin() as db:
+        db.get(User,u.id).sub = uid()
+    assert c.get("insights").status_code == 403
+    assert c.post("logout").status_code == 200
+    assert c.get("insights").status_code == 401

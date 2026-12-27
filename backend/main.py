@@ -263,6 +263,7 @@ def link(db, u, sub):
 @router.get("/login")
 async def login(req: Request):
     check(google, "Google sign-in is not configured.", 503)
+    req.session["insights"] = req.query_params.get("insights") == "1"
     req.session["link"] = digest(req.cookies.get("whenly", ""))
     return await google_client().authorize_redirect(req, URL + "/api/v1/callback")
 
@@ -285,7 +286,10 @@ async def callback(req: Request, db=Depends(transaction)):
     u = db.query(User).filter_by(id=s.user).with_for_update().one()
     account = link(db, u, info["sub"])
     db.delete(s)
-    res = RedirectResponse(URL + ("/#choose-name" if generated(account.name) else ""))
+    target = "/#choose-name" if generated(account.name) else ""
+    if req.session.pop("insights", False):
+        target = "/insights"
+    res = RedirectResponse(URL + target)
     issue(db, account, res)
     return res
 
@@ -321,6 +325,20 @@ def current_identity(req: Request, db=Depends(transaction)):
     session = db.get(Session, digest(token)) if token else None
     user = db.get(User, session.user) if session and session.expires > now() else None
     return identity(user)
+
+
+@router.get("/insights")
+def owner_insights(req: Request, db=Depends(transaction)):
+    from insights import is_owner, snapshot
+
+    token = req.cookies.get("whenly")
+    check(token, "Sign in to continue.", 401)
+    owner = (db.query(User).join(Session, Session.user == User.id)
+             .filter(Session.id == digest(token), Session.expires > now()).first())
+    check(owner and owner.verified, "Sign in to continue.", 401)
+    check(is_owner(owner), "Only the site owner has access.", 403)
+    db.execute(text("SET LOCAL statement_timeout = '5000ms'"))
+    return snapshot(db, now())
 
 
 @router.post("/profile")

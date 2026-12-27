@@ -54,7 +54,12 @@ function count(
 let counted = false;
 export function Analytics() {
   useEffect(() => {
-    if (window.top !== window || skipMeasurement()) return;
+    if (
+      location.pathname === "/insights" ||
+      window.top !== window ||
+      skipMeasurement()
+    )
+      return;
     const production = ["whenly.fun", "www.whenly.fun"].includes(
       location.hostname,
     );
