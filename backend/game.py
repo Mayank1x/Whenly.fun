@@ -42,6 +42,7 @@ class Active(BaseModel):
     recent: bool | None = None
     ladder: dict | None = None
     profile: dict | None = None
+    timing: bool = False
 
 
 class Completed(Active):
@@ -73,6 +74,19 @@ def title(score):
     )
 
 
+def tick(a, t, *, pause=False):
+    """Duration is unset until the first hint/guess. A paused clock has no anchor."""
+    if a.finished:
+        return
+    if a.duration is None:
+        a.duration = 0
+    elif a.last_action is not None:
+        t = max(t, a.last_action)
+        elapsed = min(t - a.last_action, timedelta(seconds=60))
+        a.duration += elapsed // timedelta(milliseconds=1)
+    a.last_action = None if pause else t
+
+
 def expire(db, t):
     db.query(Attempt).filter(
         Attempt.ranked_day < t.date(), Attempt.finished == False
@@ -81,7 +95,10 @@ def expire(db, t):
             Attempt.finished: True,
             Attempt.score: text("case when run is null then 0 else score end"),
             Attempt.duration: text(
-                "floor(extract(epoch from (((ranked_day + 1)::timestamp at time zone 'UTC') - started)) * 1000)"
+                """case when duration is null then 0
+                   when last_action is null then duration
+                   else duration + greatest(0, least(60000, floor(extract(epoch from
+                      (((ranked_day + 1)::timestamp at time zone 'UTC') - last_action)) * 1000)))::bigint end"""
             ),
         },
         synchronize_session=False,
@@ -196,7 +213,7 @@ def advance(db, a, expected):
     level = a.run["levels"][expected]
     a.puzzle = level["id"]
     a.run = dict(a.run, stage=expected + 1, misses=a.misses, extras=a.extras)
-    a.last_action = now()
+    tick(a, now())
     first = db.query(Clue.id).filter_by(puzzle=a.puzzle, position=0).scalar()
     check(first, "Round unavailable.", 503)
     db.add(Reveal(attempt=a.id, clue=first, pos=0))
@@ -245,7 +262,7 @@ def reveal(db, a, k, step=0):
         if seen is not None:
             return
     check(not a.finished, "This game has ended.", 409)
-    a.last_action = now()
+    tick(a, now())
     a.extras += 1
     if not a.run:
         a.score = points(a.extras, a.misses)
@@ -299,7 +316,7 @@ def guess(db, a, y, t):
     check(not a.finished, "This game has ended.", 409)
     check(lo <= y <= hi, f"Choose a year from {lo} to {hi}.", 422)
     check(not a.run or len(a.run["cleared"]) < stage(a), "Round complete.", 409)
-    a.last_action = t
+    tick(a, t)
     db.add(Guess(attempt=a.id, stage=stage(a), year=y, pos=len(guesses)))
     guesses.append(
         dict(
@@ -323,7 +340,6 @@ def guess(db, a, y, t):
         finished = y == target or a.misses == 5
     if finished:
         a.finished = True
-        a.duration = max(0, int((t - a.started).total_seconds() * 1000))
 
     return target, lo, hi, guesses, shown
 
@@ -388,6 +404,7 @@ def response(db, a, t, opponent=None, state=None):
         remaining=max(1, int((day_end(t.date()) - t).total_seconds()) + 1),
         clues=shown,
         opponent=opponent,
+        timing=a.duration is not None and not a.finished,
     )
     if a.finished:
         from rankings import result

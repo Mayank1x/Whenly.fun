@@ -25,6 +25,7 @@ import {
 import { api, Modal, Rules } from "./ui";
 import { Ad } from "./optional";
 import dynamic from "next/dynamic";
+import { useGameClock } from "./play-time";
 const Result = dynamic(() => import("./extras").then((m) => m.Result));
 const Practice = dynamic(() => import("./extras").then((m) => m.Practice));
 const names = [
@@ -48,6 +49,7 @@ const icons = [
   Radio,
 ];
 export type GameData = {
+  timing?: boolean;
   id: string;
   mode: string;
   topic?: number;
@@ -119,6 +121,7 @@ export default function Game({
     [help, showHelp] = useState(false),
     [report, R] = useState(""),
     [choose, C] = useState(practice);
+  useGameClock(g?.id, !!g?.timing && !choose && !g.result);
   const saveKey =
     fixedTopic != null
       ? "whenlyTopic" + fixedTopic

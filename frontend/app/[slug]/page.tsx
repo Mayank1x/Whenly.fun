@@ -145,7 +145,7 @@ export default async function Public({ params }: Props) {
             <p>
               <a href="/">Daily</a> gives everyone the same puzzle at midnight
               UTC. Solve it on consecutive days to build a streak. Sign in to
-              join the <a href="/leaderboard">leaderboard</a>. Time breaks ties.
+              join the <a href="/leaderboard">leaderboard</a>. Active play time breaks ties after misses and extra clues. The clock starts with your first guess or hint. It pauses while the tab is hidden or after 60 seconds without activity and resumes when you return or interact.
             </p>
             <p>
               <a href="/practice">Practice</a> mixes eight subjects within your

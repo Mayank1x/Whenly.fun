@@ -1,4 +1,5 @@
 "use client";
+import { playTime } from "./play-time";
 import type { GameData } from "./game";
 import { useEffect, useState } from "react";
 export function Clock({ seconds }: { seconds: number }) {
@@ -232,7 +233,7 @@ export function Result({
               "Clues",
               g.ladder?.clues ?? g.clues.length + (topicName ? "/3" : "/8"),
             ],
-            ["Time", (r.duration / 1000).toFixed(1) + "s"],
+            ["Play time", playTime(r.duration)],
             g.mode === "daily"
               ? ["Daily streak", r.streak]
               : [

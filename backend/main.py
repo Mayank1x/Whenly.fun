@@ -462,6 +462,19 @@ def resume(aid: str, db=Depends(transaction), u=Depends(player)):
     return response(db, load(db, u, aid), t)
 
 
+class ClockState(Strict):
+    paused: bool
+
+
+@router.post("/games/{aid}/clock", status_code=204)
+def update_clock(aid: str, body: ClockState, db=Depends(transaction), u=Depends(player)):
+    a = load(db, u, aid, True)
+    # Visibility changes cannot start a game or alter a completed result.
+    if a.duration is not None and not a.finished:
+        tick(a, now(), pause=body.paused)
+    return Response(status_code=204)
+
+
 @router.post(
     "/games/{aid}/clue",
     response_model=Completed | Active,

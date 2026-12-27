@@ -46,8 +46,13 @@ async function run(host) {
       },
       profile: { name: "Guest", verified: false, google: true },
     };
+    const signals = [];
     await page.route("**/api/**", async (r) => {
       const q = r.request().url();
+      if (q.endsWith("/clock")) {
+        signals.push(r.request().postDataJSON().paused);
+        return r.fulfill({ status: 204 });
+      }
       if (q.endsWith("/daily")) {
         daily++;
         return r.fulfill({ json: game });
@@ -62,7 +67,12 @@ async function run(host) {
         return r.fulfill({
           json:
             n % 2
-              ? { ...game, guesses: [{ hint: "Later", year: 2002 }], low: 2003 }
+              ? {
+                  ...game,
+                  timing: true,
+                  guesses: [{ hint: "Later", year: 2002 }],
+                  low: 2003,
+                }
               : {
                   ...game,
                   score: 2900,
@@ -77,7 +87,7 @@ async function run(host) {
                   result: {
                     title: "Perfect",
                     year: 2003,
-                    duration: 7000,
+                    duration: 1941200,
                     streak: 3,
                     week: [{ day: game.date, score: 2900 }],
                   },
@@ -96,6 +106,7 @@ async function run(host) {
       const btn = page.locator(".guess button");
       await btn.waitFor();
       await page.evaluate(() => document.fonts.ready);
+      signals.length = 0;
       await page.locator(".entry input").fill("2002");
       const pos = () =>
         btn.evaluate((b) => b.getBoundingClientRect().top + scrollY);
@@ -115,8 +126,22 @@ async function run(host) {
       assert.ok(Math.abs(yy - y) < 2);
       await page.getByText("Later", { exact: true }).waitFor();
       assert.ok(n % 2);
+      assert.deepEqual(signals, []);
+      for (const hidden of [true, false]) {
+        const reply = page.waitForResponse((r) => r.url().endsWith("/clock"));
+        await page.evaluate((value) => {
+          Object.defineProperty(document, "hidden", {
+            value,
+            configurable: true,
+          });
+          document.dispatchEvent(new Event("visibilitychange"));
+        }, hidden);
+        await reply;
+      }
+      assert.deepEqual(signals, [true, false]);
       await page.locator(".entry input").fill("2003");
       await btn.click();
+      await page.getByText("32m 21s", { exact: true }).waitFor();
       await page.getByText("Share result", { exact: true }).click();
       await page.locator("dialog .card-preview").waitFor();
       const text = new URL(

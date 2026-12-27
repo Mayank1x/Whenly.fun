@@ -684,3 +684,52 @@ def test_guest_daily_round_trips_and_resume(monkeypatch):
     for field in ("id", "clues", "ladder", "profile", "score", "guesses"):
         assert saved.get(field) == r.json().get(field)
     assert client().post("daily").json()["id"] != saved["id"]
+
+
+def test_active_clock(monkeypatch):
+    import main
+    c = client()
+    game = c.post("daily").json()
+    assert not game["timing"]
+    path = "games/" + game["id"]
+    with DB.begin() as db:
+        attempt = db.get(Attempt, game["id"])
+        attempt.started -= timedelta(hours=1)
+        attempt.last_action = attempt.started
+    t = now().replace(hour=1, minute=0, second=0)
+    monkeypatch.setattr(main, "now", lambda: t)
+    def clock(paused):
+        assert c.post(path + "/clock", json={"paused": paused}).status_code == 204
+    clock(False)
+    assert not c.get(path).json()["timing"]
+    assert c.post(path + "/guess", json={"year": 1901}).json()["timing"]
+    t += timedelta(seconds=12)
+    clock(True)
+    t += timedelta(minutes=30)
+    assert c.post("daily").json()["timing"]
+    clock(False)
+    t += timedelta(minutes=5)
+    clock(False)
+    t += timedelta(seconds=4)
+    result = c.post(path + "/guess", json={"year": 1980}).json()
+    assert result["result"]["duration"] == 76000
+    assert not result["timing"]
+    clock(True)
+    assert c.get(path).json()["result"]["duration"] == 76000
+    assert c.post(path+"/clock", json={"paused": False, "duration": 1}).status_code == 422
+
+
+def test_first_hint_and_idle_expiration():
+    c = client()
+    game = c.post("daily").json()
+    path = "games/" + game["id"]
+    k = (game["clues"][0]["category"] + 1) % 8
+    assert c.post(path + "/clue", json={"category": k}).json()["timing"]
+    with DB() as db:
+        a = db.get(Attempt, game["id"])
+        assert a.duration == 0
+        a.last_action = day_end(a.date) - timedelta(hours=2)
+        expire(db, day_end(a.date))
+        db.refresh(a)
+        assert a.duration == 60000
+        db.rollback()

@@ -1,4 +1,5 @@
 "use client";
+import { playTime } from "./play-time";
 import { useState, useEffect } from "react";
 import { api, usePlayer, Avatar, JoinPrompt } from "./ui";
 import { Clock } from "./extras";
@@ -443,9 +444,12 @@ export function Board() {
             </b>
             <small>
               {period === "daily"
-                ? x.misses + " missed · " + x.extras + " extra clues"
+                ? x.misses +
+                  " missed · " +
+                  x.extras +
+                  (x.extras === 1 ? " extra clue" : " extra clues")
                 : x.games + " counted · " + x.average + " avg"}{" "}
-              · {(x.duration / 1000).toFixed(1)}s
+              · {playTime(x.duration)}
             </small>
           </div>
         </div>
@@ -568,7 +572,8 @@ export function Board() {
           : period === "weekly"
             ? "Your best five daily games since Monday UTC count."
             : "Your best 25 daily games this month count."}{" "}
-        Ties favour fewer misses, then fewer extra clues, then less time.
+        Ties favour fewer misses, then fewer extra clues, then less active play
+        time.
       </small>
     </section>
   );
